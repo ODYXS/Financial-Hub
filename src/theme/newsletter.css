@@ -55,9 +55,9 @@
 .nl-ask{margin-left:auto}
 @container (max-width:719px){.nl-ask{order:3;flex-basis:100%;width:100%}}
 
-/* Ask AI preview area: dashed outline = not real yet. Cards inside are concentric with it (outer radius minus its padding).
+/* Ask AI answer area: a hairline panel; the cards inside are concentric with it (outer radius minus its padding).
    Row from 760px: three equal cards; the open one widens and its siblings give way smoothly. Below that: one column, only the height morphs. */
-.nl-demo{container-type:inline-size;display:grid;gap:var(--sp-3);padding:var(--sp-3);border:var(--bw) dashed var(--hair);border-radius:var(--r-in)}
+.nl-demo{container-type:inline-size;display:grid;gap:var(--sp-3);padding:var(--sp-3);border:var(--bw) solid var(--hair);border-radius:var(--r-in)}
 .nl-demo-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3)}
 .nl-demo-h{margin:0;font-size:1.05rem;font-weight:var(--w-semibold);letter-spacing:-.01em}   /* the same as .nl-title: a title inside a panel */
 .nl-demo-badge{color:var(--accent);box-shadow:inset 0 0 0 var(--bw) color-mix(in oklab,var(--accent) 55%,transparent)}
@@ -73,3 +73,11 @@
 .nl-xc-skel i:nth-child(2){width:95%}
 .nl-xc-skel i:nth-child(3){width:50%}
 .nl-xc-note{margin:0;font-size:.86rem}
+@media (prefers-reduced-motion:no-preference){
+  .nl-xc-skel i{background:linear-gradient(90deg,var(--vt-skel) 0%,var(--vt-sheen) 50%,var(--vt-skel) 100%) 0 0/200% 100%;animation:dash-shimmer 1.6s linear infinite}
+}
+/* an answer: the question in full, then plain-text paragraphs, then the disclaimer */
+.nl-ask-q{margin:0 0 var(--sp-3);font-size:.86rem}
+.nl-ask-a{display:grid;gap:var(--sp-2);margin-bottom:var(--sp-3)}
+.nl-ask-a p{margin:0;font-size:.95rem;line-height:1.55}
+.nl-ask-err{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3)}

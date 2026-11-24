@@ -71,6 +71,13 @@ export const LegalPage = () => {
           <p>
             Data can be delayed, incomplete or wrong, and a source can fail or change without notice. Check the figures at the source before you act on them.
           </p>
+          <p>
+            Ask AI answers are written by an AI model (Google Gemini, or Groq as a fallback). They are general information, not advice, and they can be
+            wrong or out of date. Your question, and up to eight headlines from the digest, are sent to that provider to produce the answer. This site
+            stores no questions and no answers. Do not enter personal or sensitive information, such as your name, account numbers or details of your
+            own finances. The free tiers of these services may allow the provider to use submitted content, for example to improve their models:
+            check the terms of Google and Groq before you ask.
+          </p>
         </section>
 
         <section id="infrastructure" aria-labelledby="infrastructure-h">
@@ -98,7 +105,7 @@ export const LegalPage = () => {
           <p>
             The code does not sell or share this data, and has no analytics, advertising or tracking scripts. Two things to know: the page loads the Geist
             font from Google Fonts, so Google sees a normal font request from your browser, and our servers use your IP address briefly in memory to limit
-            how often the data endpoints are called. When prices load, only ticker symbols and currency codes are passed on to the data sources above, not your name or email.
+            how often the data endpoints and Ask AI are called. When prices load, only ticker symbols and currency codes are passed on to the data sources above, not your name or email.
           </p>
           <p>To have your account and saved data deleted, email {mail ?? 'the address in section 7'} and say which sign-in email to remove.</p>
         </section>

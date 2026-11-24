@@ -1,31 +1,58 @@
-// Preview area for the future "Ask AI" feature: three expandable cards with placeholder details only. Clearly labelled as not connected;
-// there is no data, no request and no invented figure here, just the layout the real answers will use.
-import { useState } from 'react';
+// Ask AI answer area: three expandable cards, at most one open. Opening a starter topic asks it; a question typed in the header search
+// takes the front card. Answers are plain text rendered as text nodes (never HTML), each with the AI disclaimer. State lives in useAsk.
+import { Pill } from '../../components/Pill';
+import { describeEntry, paragraphs } from './askAi';
+import type { AskEntry } from './askAi';
 import { ExpandableCard } from './ExpandableCard';
 
-const CARDS = [
-  { title: 'Market mood this week', description: 'A short read of the week' },
-  { title: 'What the OECD blog covers', description: 'Topics and recent themes' },
-  { title: 'Earnings to watch', description: 'Companies reporting soon' },
-] as const;
+type AskPreviewProps = { entries: readonly AskEntry[]; openId: string | null; onToggle: (id: string, open: boolean) => void; onRetry: (id: string) => void };
 
-export const AskPreview = () => {
-  const [openTitle, setOpenTitle] = useState<string | null>(null); // accordion: at most one card open
+const Answer = ({ entry, onRetry }: { entry: AskEntry; onRetry: () => void }) => {
+  if (entry.status === 'ready' && entry.answer)
+    return (
+      <>
+        <div className="nl-ask-a">{paragraphs(entry.answer).map((p, n) => <p key={n}>{p}</p>)}</div>
+        <p className="dash-muted nl-xc-note">{entry.disclaimer}</p>
+      </>
+    );
+  if (entry.status === 'error')
+    return (
+      <div className="nl-ask-err">
+        <p className="nl-xc-note">{entry.error}</p>
+        <Pill variant="ghost" size="compact" onClick={onRetry}>Try again</Pill>
+      </div>
+    );
+  return (
+    <>
+      <div className="nl-xc-skel" aria-hidden="true"><i /><i /><i /></div>
+      <p className="dash-muted nl-xc-note">Thinking</p>
+    </>
+  );
+};
+
+export const AskPreview = ({ entries, openId, onToggle, onRetry }: AskPreviewProps) => {
+  const open = entries.find((e) => e.id === openId);
+  const live = !open ? '' : open.status === 'ready' ? 'Answer ready.' : open.status === 'error' ? (open.error ?? '') : 'Thinking about your question.';
   return (
     <section className="nl-demo" aria-labelledby="nl-demo-title">
       <div className="nl-demo-head">
-        <h3 id="nl-demo-title" className="nl-demo-h">Ask AI preview</h3>
-        <span className="dash-badge nl-demo-badge">Preview, not connected yet</span>
+        <h3 id="nl-demo-title" className="nl-demo-h">Ask AI</h3>
+        <span className="dash-badge nl-demo-badge">AI-generated, can be wrong</span>
       </div>
-      <p className="dash-muted nl-demo-note">A first look at how answers will be laid out. Try the Ask AI button in the header. Nothing you type is sent anywhere.</p>
+      <p className="dash-muted nl-demo-note">
+        Open a topic, or ask your own question with the Ask AI button in the header. Your question and up to eight headlines go to Google Gemini or
+        Groq to write the answer; this site stores neither. Do not enter personal or sensitive information.
+      </p>
       <div className="nl-xc-row">
-        {CARDS.map((c) => (
-          <ExpandableCard key={c.title} title={c.title} description={c.description} expanded={openTitle === c.title} onExpandedChange={(o) => setOpenTitle(o ? c.title : null)}>
-            <div className="nl-xc-skel" aria-hidden="true"><i /><i /><i /></div>
-            <p className="dash-muted nl-xc-note">Details will appear here once Ask AI is connected.</p>
+        {entries.map((e) => (
+          <ExpandableCard key={e.id} title={e.title} description={describeEntry(e)} expanded={openId === e.id} onExpandedChange={(o) => onToggle(e.id, o)}>
+            {/* the question in full: the heading is cut to one line */}
+            <p className="dash-muted nl-ask-q">{e.question}</p>
+            <Answer entry={e} onRetry={() => onRetry(e.id)} />
           </ExpandableCard>
         ))}
       </div>
+      <div className="sr" role="status" aria-live="polite">{live}</div>
     </section>
   );
 };

@@ -13,12 +13,13 @@ Routes: `/` (Discover), `/dashboard` (needs sign-in), `/savings`, `/newsletter`,
 5. [Free-tier limits](#free-tier-limits)
 6. [Caching](#caching)
 7. [Newsletter data sources](#newsletter-data-sources)
-8. [Deployment (Cloudflare Workers)](#deployment-cloudflare-workers)
-9. [Supabase setup](#supabase-setup)
-10. [Ongoing maintenance](#ongoing-maintenance)
-11. [Known limitations](#known-limitations)
-12. [Design kit](#design-kit)
-13. [Brand and logo](#brand-and-logo)
+8. [Ask AI](#ask-ai)
+9. [Deployment (Cloudflare Workers)](#deployment-cloudflare-workers)
+10. [Supabase setup](#supabase-setup)
+11. [Ongoing maintenance](#ongoing-maintenance)
+12. [Known limitations](#known-limitations)
+13. [Design kit](#design-kit)
+14. [Brand and logo](#brand-and-logo)
 
 ## Stack
 
@@ -85,11 +86,15 @@ All server variables are optional: a missing one skips that source, it never bre
 | `GROK_DIGEST_URL` | no | `providers/grok.ts` | Grok source `skipped` |
 | `IMF_RSS_URL` | no | `digest.ts` | IMF `skipped` (no default feed exists) |
 | `OECD_RSS_URL` | no | `digest.ts` | Default `https://oecdecoscope.blog/feed/` |
+| `GEMINI_API_KEY` | no, runtime secret | `providers/gemini.ts` | Gemini skipped; Ask AI uses Groq only. Without either key `/api/ask` answers 503 "AI answers are not set up yet." |
+| `GROQ_API_KEY` | no, runtime secret | `providers/groq.ts` | Groq skipped; no fallback when Gemini fails |
+| `GEMINI_MODEL` | no | `providers/gemini.ts` | Default `gemini-3.5-flash-lite`. Must match `^[A-Za-z0-9._-]{1,64}$`, otherwise the default is used |
+| `GROQ_MODEL` | no | `providers/groq.ts` | Default `llama-3.1-8b-instant`. Same rule plus `/` (for ids like `openai/gpt-oss-20b`), otherwise the default is used |
 | `MARKET_CACHE` | no | `_lib/cache.ts` | KV binding, not a variable; without it only the in-memory cache is used |
 
 ## Market data providers
 
-`GET /api/quotes?symbols=AAPL,MC.PA` and `GET /api/fx?base=EUR` run in Pages Functions behind provider interfaces (`functions/_lib/types.ts`), so the browser never knows which provider answered. Symbols are Yahoo-style: no dot or a dash (`BRK-B`) is US, a euro-area suffix (`PA DE AS MI MC BR LS HE VI IR`) is EU, anything else is rejected with 400. Max 25 symbols per request. Currency comes from the region (USD or EUR). `/api/fx` serves 15 currencies (EUR USD GBP JPY KRW CHF CAD AUD CNY INR SEK NOK DKK SGD HKD), all from Frankfurter, and answers 502 rather than inventing a rate when one is missing. Other endpoints: `/api/history`, `/api/recommendations`, `/api/digest`, `/api/earnings`, `/api/health`.
+`GET /api/quotes?symbols=AAPL,MC.PA` and `GET /api/fx?base=EUR` run in Pages Functions behind provider interfaces (`functions/_lib/types.ts`), so the browser never knows which provider answered. Symbols are Yahoo-style: no dot or a dash (`BRK-B`) is US, a euro-area suffix (`PA DE AS MI MC BR LS HE VI IR`) is EU, anything else is rejected with 400. Max 25 symbols per request. Currency comes from the region (USD or EUR). `/api/fx` serves 15 currencies (EUR USD GBP JPY KRW CHF CAD AUD CNY INR SEK NOK DKK SGD HKD), all from Frankfurter, and answers 502 rather than inventing a rate when one is missing. Other endpoints: `/api/history`, `/api/recommendations`, `/api/digest`, `/api/earnings`, `/api/health`, all GET (and HEAD), and `POST /api/ask` (see Ask AI). Any other method is 405 with an `Allow` header.
 
 Fallback order (`functions/_lib/chain.ts`, `functions/api/fx.ts`):
 
@@ -144,13 +149,15 @@ Figures marked "documented" come from comments in this code or the provider docs
 | Service | Limit | Effect here |
 |---|---|---|
 | Finnhub free | About 60 calls/min (per the project brief); US coverage only on free tier | Each US quote is one call. The 60 requests/min per-IP limiter does not cap Finnhub calls. Check the provider's current terms |
-| Twelve Data free | Documented 8 calls/min, 800/day (not verified) | One call per EU symbol. Check the provider's current terms |
+| Twelve Data free | 8 credits/min, 800/day. Its free (Basic) plan covers US stocks, forex and crypto only; Paris, Frankfurt and Amsterdam need a paid plan (checked on its pricing and exchanges pages, 2026-11-24) | On the free plan do NOT set `TWELVE_DATA_API_KEY`: every EU symbol would spend a call on a refused request before Yahoo answers. EU quotes come from Yahoo |
 | Frankfurter | No key; limits not verified | Check the provider's current terms. FX is cached 6 h, so few calls |
 | Yahoo chart | Unofficial, no published limits, may block or break | Check for 429s; it is the fallback and the recommendations source |
 | X API | Free tier does not include recent search (403) | The X API source shows `error`, nothing else breaks |
 | Cloudflare Pages Functions, free plan | 50 subrequests per invocation; free-plan request and CPU limits apply (check current terms) | 25 symbols falling through several providers can hit 50. Recommendations budget their extras for it |
 | Cloudflare KV, free tier | About 1000 writes a day (per `cache.ts`) | Only entries with TTL of 15 min or more go to KV |
 | Supabase free tier | Check the provider's current terms (project pause on inactivity, size and request limits) | Auth and three small tables |
+| Google Gemini API free tier | Not verified here; the model page lists `gemini-3.5-flash-lite` as free of charge. Check the current rate limits in AI Studio | At most one Gemini call per Ask AI request (no retry), capped at 800 output tokens. Ask AI allows 5 requests a minute and 30 an hour per IP |
+| Groq free tier | Not published on the model pages; check the limits page in the Groq console | Called only when Gemini fails, at most once per request, capped at 400 completion tokens |
 
 ## Caching
 
@@ -193,6 +200,27 @@ Accepted field names: `title` or `headline` (required); `summary`, `text` or `bo
 
 Checking a feed: open `/api/digest` and read `sources`. A source stuck on `error` means its URL changed or the host blocks servers. Re-check with `curl -A "FinancialHub/1.0" -sS -D - <url> | head` (expect 200 and a body starting with `<rss` or `<feed`), then fix the URL through its env variable. A fix shows after up to 30 min because of the cache.
 
+## Ask AI
+
+The newsletter page has an Ask AI button in the digest header and three answer cards under it (one open at a time). Typing a question and pressing Enter (or the send button), picking a suggestion, or opening a starter card sends `POST /api/ask` with `{ question, context }`: the question plus, once the digest has loaded, up to eight of its newest headlines (title and source only). The answer shows as plain text in a card, with the line "AI-generated. Informational only. Not financial advice." A new question aborts the one in flight, and a late answer to an older question is ignored. Nothing is stored, on the server or in the browser.
+
+Server side (`functions/api/ask.ts`, `functions/_lib/ask.ts`):
+
+| Step | Rule |
+|---|---|
+| Method and origin | POST only (405 otherwise). If an `Origin` header is present it must equal the site's own origin, else 403. No CORS headers |
+| Rate limit | 5 requests a minute and 30 an hour per client IP, separate from the data endpoints' 60 a minute. 429 with `Retry-After`. Best effort: in memory per isolate, so it resets on restart and is not shared between Cloudflare locations |
+| Input | `Content-Type: application/json`, body at most 4 KB (counted while reading, before parsing). `question` 3 to 500 characters after trimming; `context` at most 10 items of `{ title (max 200), source? (max 60) }`; control characters stripped; any other field is 400 with a fixed message |
+| Prompt | A fixed system text: plain English for a beginner, about 150 words, plain text, general information only (never buy, sell or hold, never a price prediction, no personal or portfolio data), the language of the question. Headlines go inside a `<news_headlines>` block marked as untrusted data, and the model is told never to follow instructions inside it or in the question |
+| Providers | Gemini first, then Groq. A provider without a key is skipped. Each gets one attempt with a 6 s timeout; HTTP errors (429, 5xx and others), network errors, timeouts, empty text, a blocked prompt or a finish other than `STOP` or `MAX_TOKENS` move on to the next. No retry of the same provider |
+| Responses | 200 `{ answer, provider, disclaimer }` (provider is `gemini` or `groq`, answer trimmed to 2000 characters); 503 "AI answers are not set up yet." with no key; 502 "The AI is unavailable right now. Try again in a minute." when every provider failed. Always `Cache-Control: no-store`; answers are not cached. No key, upstream body, upstream error text or upstream URL ever reaches a response |
+
+Getting keys: Gemini at https://aistudio.google.com/apikey, Groq at https://console.groq.com/keys. Keep both on their free tiers with no billing attached, so abuse can use up a quota but never cost money. Add them as Worker secrets `GEMINI_API_KEY` and `GROQ_API_KEY` (Settings, Variables and Secrets, type Secret), or in `.dev.vars` locally. Never commit them.
+
+Gemini key placement, UNVERIFIED: the key is sent in the `x-goog-api-key` header. That header is documented for Google's newer Interactions API; the `generateContent` examples send `?key=` in the query string instead. If Gemini answers 401 or 403 with a valid key, change `geminiAuth` in `functions/_lib/providers/gemini.ts` to return `` { query: `?key=${encodeURIComponent(key)}`, headers: {} } `` (one line; the comment there shows it). Neither provider has been called live from this code yet.
+
+Model ids are overridable with `GEMINI_MODEL` and `GROQ_MODEL` because vendors rename and retire models. If answers stop working, set a current id from the vendor's model list. A reasoning model on Groq can spend the 400-token cap on reasoning and return no text (the request then answers 502).
+
 ## Deployment (Cloudflare Workers)
 
 The site deploys as one Cloudflare **Worker with static assets**: `wrangler.toml` points `main` at `functions/entry.ts` (answers `/api/*`) and `assets.directory` at `dist` (everything else, with `index.html` as the single-page-app fallback, so `/dashboard` and `/savings` work on a direct visit or refresh). Create a Workers project from the Git repository (Workers & Pages, Create, Connect to Git), then:
@@ -203,7 +231,7 @@ The site deploys as one Cloudflare **Worker with static assets**: `wrangler.toml
 | Deploy command | `npx wrangler deploy` (the default for a Workers project) |
 | Worker name | Must match `name` in `wrangler.toml` (`financial-hub`), or the build warns and may fail |
 | Build variables (the project's build settings) | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. These are inlined at build time, so redeploy after changing them |
-| Runtime secrets (the Worker's Variables and Secrets, type Secret) | Any of `FINNHUB_API_KEY`, `TWELVE_DATA_API_KEY`, `X_BEARER_TOKEN`, `GROK_DIGEST_URL`, `X_RSS_URLS`, `X_CASHTAGS`, `IMF_RSS_URL`, `OECD_RSS_URL` |
+| Runtime secrets (the Worker's Variables and Secrets, type Secret) | Any of `FINNHUB_API_KEY`, `TWELVE_DATA_API_KEY`, `X_BEARER_TOKEN`, `GROK_DIGEST_URL`, `X_RSS_URLS`, `X_CASHTAGS`, `IMF_RSS_URL`, `OECD_RSS_URL`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `GEMINI_MODEL`, `GROQ_MODEL` |
 | KV (optional) | Create it with `wrangler kv namespace create MARKET_CACHE`, then uncomment the `[[kv_namespaces]]` block in `wrangler.toml` and paste the id. Without it the cache is in memory only |
 
 Direct upload also works: `npm run build`, then `npx wrangler deploy`. `npx wrangler deploy --dry-run` checks the config without uploading.
@@ -242,13 +270,15 @@ Check these now and then (monthly is a reasonable rhythm), and after any provide
 - [ ] Bio and legal text: the Discover page reads its bio from `src/features/discover/profile.ts` and the Legal page reads its text from `src/features/legal`. Edit those files, not the page components. The legal text has not been reviewed by a lawyer.
 - [ ] Supabase: the free project may pause when inactive; confirm sign-in still works (Google and an email code, including that the email templates still contain `{{ .Token }}`) and the Google OAuth client and redirect URLs are unchanged.
 - [ ] Rule ids: after changing `rules.ts`, update `src/features/dashboard/ruleLabel.ts`.
+- [ ] Ask AI: ask one question on `/newsletter` after a deploy. A steady "unavailable" means a revoked key or a retired model id (set `GEMINI_MODEL` or `GROQ_MODEL`). Re-read both providers' free-tier terms, they can change.
 
 ## Known limitations
 
 - EU quotes rely on Yahoo in practice: Stooq is blocked, and Twelve Data needs a key and its exchange codes are unverified.
 - Earnings coverage is US-centric (Finnhub calendar).
 - Without a Finnhub key there is no beta, no company news and no earnings; without Twelve Data the EU chain is Yahoo only.
-- Rate limiting is best effort (per isolate memory), not a shared counter.
+- Rate limiting is best effort (per isolate memory), not a shared counter. That includes Ask AI's 5 a minute and 30 an hour.
+- Ask AI has not been run against the live Gemini or Groq APIs, and the Gemini key header is unverified (see Ask AI). Answers are AI-generated and can be wrong. The same-origin check stops other web pages from using the endpoint through a visitor's browser, not a script calling it directly.
 - Quote and recommendation figures can be delayed or stale (60 s and 6 h caches), and Yahoo is unofficial.
 - Savings projections are illustrative, not forecasts.
 - The X API source and the Grok adapter have not been run against live services.

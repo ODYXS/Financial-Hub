@@ -61,6 +61,10 @@ export type Env = {
   X_CASHTAGS?: string;
   IMF_RSS_URL?: string;
   OECD_RSS_URL?: string;
+  GEMINI_API_KEY?: string;
+  GROQ_API_KEY?: string;
+  GEMINI_MODEL?: string;
+  GROQ_MODEL?: string;
   MARKET_CACHE?: KVNamespace;
 };
 
@@ -85,6 +89,14 @@ export type NewsDigestProvider = {
   name: string;
   configured: boolean;
   fetchCards: () => Promise<DigestCard[]>;
+};
+
+// Ask AI: one model behind a fixed interface. answer() returns plain text or throws a ProviderError; the signal carries the timeout.
+export type AiProviderId = 'gemini' | 'groq';
+export type AiProvider = {
+  id: AiProviderId;
+  configured: boolean; // false = no key: skipped, never fetched
+  answer: (system: string, user: string, signal: AbortSignal) => Promise<string>;
 };
 
 // Daily (or weekly, for 5y) closes of one symbol: t is the exchange's local date, ascending.

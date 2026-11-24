@@ -1,4 +1,5 @@
-// Proves the Worker entry: /api/* goes to the right handler, unknown API paths 404, non-GET is 405, everything else goes to the static assets.
+// Proves the Worker entry: /api/* goes to the right handler, unknown API paths 404, a method a route does not list is 405 with Allow,
+// everything else goes to the static assets.
 import { describe, expect, it, vi } from 'vitest';
 import { ROUTES, route } from '../functions/entry';
 
@@ -7,7 +8,7 @@ const get = (path: string, init?: RequestInit) => new Request(`https://example.t
 
 describe('worker entry', () => {
   it('lists every API endpoint under /api/', () => {
-    expect(Object.keys(ROUTES).sort()).toEqual(['/api/digest', '/api/earnings', '/api/fx', '/api/health', '/api/history', '/api/quotes', '/api/recommendations']);
+    expect(Object.keys(ROUTES).sort()).toEqual(['/api/ask', '/api/digest', '/api/earnings', '/api/fx', '/api/health', '/api/history', '/api/quotes', '/api/recommendations']);
   });
 
   it('answers /api/health and tolerates a trailing slash', async () => {
@@ -26,6 +27,24 @@ describe('worker entry', () => {
     const post = await route(get('/api/health', { method: 'POST' }), env);
     expect(post.status).toBe(405);
     expect(post.headers.get('Allow')).toBe('GET, HEAD');
+  });
+
+  it('lets read routes answer HEAD and keeps /api/ask POST only', async () => {
+    const env = { ASSETS: assets() };
+    expect((await route(get('/api/health', { method: 'HEAD' }), env)).status).toBe(200);
+    for (const method of ['GET', 'HEAD', 'PUT', 'DELETE']) {
+      const res = await route(get('/api/ask', { method }), env);
+      expect(res.status).toBe(405);
+      expect(res.headers.get('Allow')).toBe('POST');
+    }
+    for (const r of Object.entries(ROUTES)) expect(r[1]?.allow).toBe(r[0] === '/api/ask' ? 'POST' : 'GET, HEAD');
+  });
+
+  it('routes a POST to /api/ask to its handler (503 with no AI key set)', async () => {
+    const env = { ASSETS: assets() };
+    const res = await route(get('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: 'What is an ETF?' }) }), env);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: 'AI answers are not set up yet.' });
   });
 
   it('hands every other path to the static assets', async () => {

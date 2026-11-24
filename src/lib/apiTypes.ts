@@ -65,6 +65,11 @@ export type EarningsEvent = { symbol: string; date: string; epsEstimate: number 
 
 export type EarningsResponse = { status: 'ok' | 'unconfigured'; events: EarningsEvent[]; from: string; to: string; asOf: string };
 
+// /api/ask (POST): a plain-text AI answer. Errors come back as { error } with 400, 403, 429, 502 or 503.
+export type AskProvider = 'gemini' | 'groq';
+
+export type AskResponse = { answer: string; provider: AskProvider; disclaimer: string };
+
 // /api/history: closes per symbol. t is the exchange's local date (YYYY-MM-DD), ascending; c is the close in `currency`.
 // Daily bars for 1m to 1y, weekly for 5y. A symbol that failed is in `errors`, not in `series`.
 export type HistoryRange = '1m' | '3m' | '6m' | '1y' | '5y';

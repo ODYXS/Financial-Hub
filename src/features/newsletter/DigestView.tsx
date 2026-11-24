@@ -1,5 +1,6 @@
-// Digest tab as a pure view: headline cards, a source filter with counts, a plain status line per source, and loading / error / empty states.
-// Only Grok summaries are called AI-generated; every other source's summary is the publisher's own text.
+// Digest tab view: headline cards, a source filter with counts, a plain status line per source, and loading / error / empty states, plus
+// Ask AI (useAsk sends the newest loaded headlines as context). Only Grok summaries and Ask AI answers are called AI-generated; every
+// other source's summary is the publisher's own text.
 import { useMemo, useState } from 'react';
 import { Pill } from '../../components/Pill';
 import type { DigestCard, DigestResponse } from '../../lib/apiTypes';
@@ -8,6 +9,7 @@ import { RadioGroup } from '../dashboard/RadioGroup';
 import { AskPreview } from './AskPreview';
 import { ExpandingSearch } from './ExpandingSearch';
 import { absoluteTime, filterCards, newestFirst, relativeTime, sourceCounts, sourceStatusText, UNKNOWN_DATE } from './newsletterMath';
+import { useAsk } from './useAsk';
 import type { FeedStatus } from './useDigest';
 
 type DigestViewProps = { status: FeedStatus; data: DigestResponse | null; onRetry: () => void; onRefresh: () => void; now?: number };
@@ -52,6 +54,7 @@ export const DigestView = ({ status, data, onRetry, onRefresh, now = Date.now() 
   const options = [{ value: 'all', label: `All ${cards.length}` }, ...counts.map((c) => ({ value: c.sourceId, label: `${c.source} ${c.count}` }))];
   const anyGrok = counts.some((c) => c.sourceId === 'grok');
   const noneLive = !!data && data.sources.length > 0 && data.sources.every((s) => s.status !== 'ok');
+  const ai = useAsk(status === 'ready' ? cards : []);
 
   return (
     <section className="glass-card lg dash-card" aria-labelledby="nl-digest-title">
@@ -59,7 +62,7 @@ export const DigestView = ({ status, data, onRetry, onRefresh, now = Date.now() 
         <div className="dash-sec-head nl-head">
           <h2 id="nl-digest-title" className="dash-h">Market digest</h2>
           <Pill variant="ghost" size="compact" disabled={status === 'loading'} onClick={onRefresh}>Refresh</Pill>
-          <ExpandingSearch className="nl-ask" />
+          <ExpandingSearch className="nl-ask" onAsk={ai.ask} />
         </div>
       </div>
       <p className="dash-muted nl-notes">
@@ -67,7 +70,7 @@ export const DigestView = ({ status, data, onRetry, onRefresh, now = Date.now() 
         {counts.some((c) => c.sourceId !== 'grok') ? "Other summaries are the publisher's own text. " : ''}
         Headlines and summaries are for information only. Not financial advice.
       </p>
-      <AskPreview />
+      <AskPreview entries={ai.entries} openId={ai.openId} onToggle={ai.toggle} onRetry={ai.retry} />
 
       {status === 'loading' && (
         <ul className="nl-feed" role="status" aria-busy="true" aria-label="Loading headlines">

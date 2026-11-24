@@ -1,23 +1,41 @@
-// Per-IP fixed-window limiter. Best effort only: state lives in one isolate's memory, so it resets on
-// restart and is not shared between Cloudflare locations. shortcut: use the Rate Limiting binding if abuse appears.
+// Per-IP fixed-window limiters. Best effort only: state lives in one isolate's memory, so it resets on restart and is not shared
+// between Cloudflare locations. shortcut: use the Rate Limiting binding if abuse appears.
+// Data endpoints: 60 requests a minute. Ask AI (it spends model quota): 5 a minute and 30 an hour, counted separately.
 import { errorJson } from './http';
 
-const LIMIT = 60;
-const WINDOW_MS = 60_000;
-const hits = new Map<string, { count: number; resetAt: number }>();
+type Window = { limit: number; ms: number; hits: Map<string, { count: number; resetAt: number }> };
+const windowOf = (limit: number, ms: number): Window => ({ limit, ms, hits: new Map() });
 
-export const clearRateLimit = () => hits.clear();
+const DATA = windowOf(60, 60_000);
+const ASK_MINUTE = windowOf(5, 60_000);
+const ASK_HOUR = windowOf(30, 3_600_000);
+
+export const clearRateLimit = () => [DATA, ASK_MINUTE, ASK_HOUR].forEach((w) => w.hits.clear());
+
+const clientIp = (request: Request) => request.headers.get('CF-Connecting-IP') ?? 'unknown';
+
+// Seconds until the window resets when this IP is at its limit, else 0.
+const waitFor = (w: Window, ip: string, now: number): number => {
+  const e = w.hits.get(ip);
+  return e && e.resetAt > now && e.count >= w.limit ? Math.ceil((e.resetAt - now) / 1000) : 0;
+};
+
+const count = (w: Window, ip: string, now: number) => {
+  if (w.hits.size > 5000) for (const [k, v] of w.hits) if (v.resetAt <= now) w.hits.delete(k);
+  const e = w.hits.get(ip);
+  if (!e || e.resetAt <= now) w.hits.set(ip, { count: 1, resetAt: now + w.ms });
+  else e.count += 1;
+};
+
+// Only allowed requests are counted, so a refused burst does not push the reset further away.
+const limited = (request: Request, windows: Window[], now: number): Response | null => {
+  const ip = clientIp(request);
+  const wait = Math.max(...windows.map((w) => waitFor(w, ip, now)));
+  if (wait > 0) return errorJson(429, 'too many requests', { 'Retry-After': String(wait) });
+  windows.forEach((w) => count(w, ip, now));
+  return null;
+};
 
 // Returns a 429 response when the caller is over the limit, otherwise null.
-export const rateLimited = (request: Request, now = Date.now()): Response | null => {
-  const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
-  if (hits.size > 5000) for (const [k, v] of hits) if (v.resetAt <= now) hits.delete(k);
-  const entry = hits.get(ip);
-  if (!entry || entry.resetAt <= now) {
-    hits.set(ip, { count: 1, resetAt: now + WINDOW_MS });
-    return null;
-  }
-  entry.count += 1;
-  if (entry.count <= LIMIT) return null;
-  return errorJson(429, 'too many requests', { 'Retry-After': String(Math.ceil((entry.resetAt - now) / 1000)) });
-};
+export const rateLimited = (request: Request, now = Date.now()): Response | null => limited(request, [DATA], now);
+export const askRateLimited = (request: Request, now = Date.now()): Response | null => limited(request, [ASK_MINUTE, ASK_HOUR], now);

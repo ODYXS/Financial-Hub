@@ -1,5 +1,5 @@
-// Proves the editable identity data is well formed (https LinkedIn, mailto email), the Legal page lists every upstream data source,
-// and its storage list matches the keys the app really uses.
+// Proves the editable identity data is well formed (https LinkedIn, mailto email), the Legal page lists every upstream data source
+// (the Ask AI processors included), and its storage list matches the keys the app really uses.
 import { describe, expect, it } from 'vitest';
 import { contactEmail, PROFILE } from '../src/features/discover/profile';
 import { CONSENT_KEY, CURRENCY_KEY } from '../src/features/cookies/consentStore';
@@ -20,7 +20,7 @@ describe('profile links', () => {
 describe('legal sources', () => {
   it('names every upstream source with a use and a status', () => {
     const names = SOURCES.map((s) => s.name).join('|');
-    for (const name of ['Finnhub', 'Stooq', 'Twelve Data', 'Yahoo Finance', 'Frankfurter', 'Grok News Advisor', 'IMF', 'OECD']) expect(names).toContain(name);
+    for (const name of ['Finnhub', 'Stooq', 'Twelve Data', 'Yahoo Finance', 'Frankfurter', 'Grok News Advisor', 'IMF', 'OECD', 'Google Gemini', 'Groq']) expect(names).toContain(name);
     for (const s of SOURCES) expect(s.use && s.status).toBeTruthy();
   });
 

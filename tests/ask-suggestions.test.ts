@@ -1,4 +1,4 @@
-// Ask AI preview pure logic: the client-side suggestion filter and the wrap-around highlight index.
+// Ask AI pure logic: the client-side suggestion filter and the wrap-around highlight index.
 import { describe, expect, it } from 'vitest';
 import { filterSuggestions, SUGGESTIONS, wrapIndex } from '../src/features/newsletter/askSuggestions';
 
@@ -11,10 +11,10 @@ describe('filterSuggestions', () => {
     expect(filterSuggestions(SUGGESTIONS, 'OECD').map((s) => s.id)).toContain('oecd');
   });
   it('matches a keyword that is not in the title', () => {
-    expect(filterSuggestions(SUGGESTIONS, 'calendar').map((s) => s.id)).toEqual(['earnings-when']);
+    expect(filterSuggestions(SUGGESTIONS, 'calendar').map((s) => s.id)).toEqual(['earnings']);
   });
   it('needs every word to match', () => {
-    expect(filterSuggestions(SUGGESTIONS, 'earnings dates').map((s) => s.id)).toEqual(['earnings-when']);
+    expect(filterSuggestions(SUGGESTIONS, 'earnings dates').map((s) => s.id)).toEqual(['earnings']);
     expect(filterSuggestions(SUGGESTIONS, 'earnings oecd')).toEqual([]);
   });
   it('returns nothing for free text that matches no suggestion', () => {

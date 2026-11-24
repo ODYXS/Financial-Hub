@@ -1,19 +1,25 @@
-/* Ask AI preview control. The width morph is driven from ExpandingSearch.tsx; this file is the resting look, the fades and the unfolding
+/* Ask AI control. The width morph is driven from ExpandingSearch.tsx; this file is the resting look, the fades and the unfolding
    results. The box is absolutely placed at the end of a fixed 44px slot, so opening it never shifts the layout. 100cqw is the width of
    the nearest container (the digest header row), so the field never outgrows its row. Tokens only. Nothing runs at rest.
    Reduced motion: no width travel and no unfold, opacity fades only. */
 .xs{--morph-dur:var(--dur-3);--morph-ease:var(--ease);--xs-size:44px;--xs-open-w:min(360px,100cqw);position:relative;flex:none;width:var(--xs-size);height:var(--xs-size)}
 .xs.is-open{z-index:var(--z-lifted)}
-.xs .xs-box{position:absolute;top:0;right:0;width:var(--xs-size);height:var(--xs-size);overflow:hidden;border-radius:var(--r-pill)}
+.xs .xs-box{position:absolute;top:0;right:0;width:var(--xs-size);height:var(--xs-size);overflow:clip;border-radius:var(--r-pill)} /* clip, not hidden: a hidden box is still scrollable, and the focused input scrolled it sideways while it shrank */
 .xs.is-open .xs-box{width:var(--xs-open-w)}
 .xs .xs-box:has(.xs-input:focus-visible){outline:2.5px solid var(--ink);outline-offset:3px}
 
 .xs-trigger{position:absolute;left:0;top:0;z-index:3;display:grid;place-items:center;width:var(--xs-size);height:var(--xs-size);padding:0;border:0;border-radius:var(--r-pill);background:none;color:var(--ink);cursor:pointer}
 .xs-trigger:focus-visible{outline-offset:-4px}
 .xs-trigger svg{width:var(--ic-lg);height:var(--ic-lg);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.xs-input{position:absolute;left:var(--xs-size);top:0;z-index:3;width:calc(var(--xs-open-w) - var(--xs-size) - var(--sp-4));height:100%;padding:0;border:0;outline:none;background:none;color:var(--ink);font:inherit;font-size:1rem;opacity:0;transition:opacity var(--dur-1) linear}
+.xs-input{position:absolute;left:var(--xs-size);top:0;z-index:3;width:calc(var(--xs-open-w) - 2 * var(--xs-size));height:100%;padding:0;border:0;outline:none;background:none;color:var(--ink);font:inherit;font-size:1rem;opacity:0;transition:opacity var(--dur-1) linear}
 .xs-input::placeholder{color:var(--muted)}
 .xs.is-open .xs-input{opacity:1;transition:opacity var(--dur-2) var(--ease) var(--dur-1)}
+/* send button: parked at the open box's right end, so the closed box clips it and the width morph reveals it */
+.xs-send{position:absolute;left:calc(var(--xs-open-w) - var(--xs-size));top:0;z-index:3;display:grid;place-items:center;width:var(--xs-size);height:var(--xs-size);padding:0;border:0;border-radius:var(--r-pill);background:none;color:var(--ink);cursor:pointer;opacity:0;transition:opacity var(--dur-1) linear}
+.xs.is-open .xs-send{opacity:1;transition:opacity var(--dur-2) var(--ease) var(--dur-1)}
+.xs-send:focus-visible{outline-offset:-4px}
+.xs-send svg{width:var(--ic-md);height:var(--ic-md);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (hover:hover){.xs-send:hover{color:var(--accent)}}
 
 /* results unfold beneath the field: a 0fr to 1fr row, so the height is the content's own, up to the scroller's max-height */
 .xs-pop{position:absolute;top:calc(var(--xs-size) + var(--sp-2));right:0;width:var(--xs-open-w);display:grid;grid-template-rows:0fr;border-radius:var(--r-lg);background:var(--solid);
@@ -30,12 +36,9 @@
   transition:transform var(--dur-2) var(--ease),height var(--dur-2) var(--ease),opacity var(--dur-1) linear}
 .xs-hl[data-on]{opacity:1}
 .xs-note{margin:0;padding:var(--sp-4);color:var(--muted);font-size:.9rem}
-.xs-answer{display:grid;justify-items:start;gap:var(--sp-2);padding:var(--sp-4)}
-.xs-answer p{margin:0;overflow-wrap:anywhere}
-.xs-answer .dash-badge{color:var(--accent)}
 
 @media (prefers-reduced-motion:reduce){
-  .xs .xs-input,.xs .xs-hl{transition:opacity var(--dur-1) linear!important}
+  .xs .xs-input,.xs .xs-send,.xs .xs-hl{transition:opacity var(--dur-1) linear!important}
   .xs .xs-pop{transition:opacity var(--dur-1) linear,visibility 0s linear var(--dur-1)!important}
   .xs.is-open .xs-pop{transition:opacity var(--dur-1) linear,visibility 0s!important}
 }

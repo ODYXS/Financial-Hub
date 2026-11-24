@@ -30,6 +30,25 @@ export const fetchText = async (url: string, init: RequestInit = {}): Promise<st
   return res.text();
 };
 
+// One POST of a JSON body, no retry: the Ask AI chain moves on to the next provider instead. The caller's signal carries the timeout.
+export const postJson = async (url: string, headers: Record<string, string>, body: unknown, signal: AbortSignal): Promise<unknown> => {
+  let res: Response;
+  try {
+    res = await fetch(url, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
+  } catch {
+    throw new ProviderError('network error or timeout');
+  }
+  if (!res.ok) {
+    await res.body?.cancel().catch(() => {});
+    throw new ProviderError(`HTTP ${res.status}`);
+  }
+  try {
+    return await res.json();
+  } catch {
+    throw new ProviderError('invalid JSON or timeout');
+  }
+};
+
 export const fetchJson = async (url: string, init: RequestInit = {}): Promise<unknown> => {
   const text = await fetchText(url, init);
   try {
