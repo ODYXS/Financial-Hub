@@ -8,7 +8,7 @@ const get = (path: string, init?: RequestInit) => new Request(`https://example.t
 
 describe('worker entry', () => {
   it('lists every API endpoint under /api/', () => {
-    expect(Object.keys(ROUTES).sort()).toEqual(['/api/ask', '/api/digest', '/api/earnings', '/api/fx', '/api/health', '/api/history', '/api/quotes', '/api/recommendations']);
+    expect(Object.keys(ROUTES).sort()).toEqual(['/api/ask', '/api/digest', '/api/earnings', '/api/fx', '/api/health', '/api/history', '/api/names', '/api/quotes', '/api/recommendations', '/api/search']);
   });
 
   it('answers /api/health and tolerates a trailing slash', async () => {

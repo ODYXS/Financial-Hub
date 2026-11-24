@@ -94,7 +94,7 @@ All server variables are optional: a missing one skips that source, it never bre
 
 ## Market data providers
 
-`GET /api/quotes?symbols=AAPL,MC.PA` and `GET /api/fx?base=EUR` run in Pages Functions behind provider interfaces (`functions/_lib/types.ts`), so the browser never knows which provider answered. Symbols are Yahoo-style: no dot or a dash (`BRK-B`) is US, a euro-area suffix (`PA DE AS MI MC BR LS HE VI IR`) is EU, anything else is rejected with 400. Max 25 symbols per request. Currency comes from the region (USD or EUR). `/api/fx` serves 15 currencies (EUR USD GBP JPY KRW CHF CAD AUD CNY INR SEK NOK DKK SGD HKD), all from Frankfurter, and answers 502 rather than inventing a rate when one is missing. Other endpoints: `/api/history`, `/api/recommendations`, `/api/digest`, `/api/earnings`, `/api/health`, all GET (and HEAD), and `POST /api/ask` (see Ask AI). Any other method is 405 with an `Allow` header.
+`GET /api/quotes?symbols=AAPL,MC.PA` and `GET /api/fx?base=EUR` run in Pages Functions behind provider interfaces (`functions/_lib/types.ts`), so the browser never knows which provider answered. Symbols are Yahoo-style: no dot or a dash (`BRK-B`) is US, a euro-area suffix (`PA DE AS MI MC BR LS HE VI IR`) is EU, anything else is rejected with 400. Max 25 symbols per request. Currency comes from the region (USD or EUR). `/api/fx` serves 15 currencies (EUR USD GBP JPY KRW CHF CAD AUD CNY INR SEK NOK DKK SGD HKD), all from Frankfurter, and answers 502 rather than inventing a rate when one is missing. Other endpoints: `/api/history`, `/api/search`, `/api/names`, `/api/recommendations`, `/api/digest`, `/api/earnings`, `/api/health`, all GET (and HEAD), and `POST /api/ask` (see Ask AI). Any other method is 405 with an `Allow` header.
 
 Fallback order (`functions/_lib/chain.ts`, `functions/api/fx.ts`):
 
@@ -142,6 +142,19 @@ When you add a rule id on the server, add its label in `ruleLabel.ts`; `tests/ru
 
 On the client, `usePortfolioSeries(positions, range)` (`src/features/dashboard/data/usePortfolioHistory.ts`) fetches the history once per symbol set and range (no polling) and feeds `portfolioSeries` (`src/lib/portfolioSeries.ts`): `value` is quantity times the close of each date, `invested` is the cost basis stepping up on buy dates. It is an approximation and says so in `approximations`: daily closes only, today's exchange rates for every past date, and the last close carried over holidays. Positions without history or without an FX rate are listed in `staleSymbols`, not counted as zero.
 
+### Search and names
+
+`GET /api/search?q=nvidia` and `GET /api/names?symbols=AAPL,MC.PA` feed the ticker suggestions and the company names on the dashboard. Source for both: Yahoo's keyless search endpoint (`query2.finance.yahoo.com/v1/finance/search`, via `providers/yahooSearch.ts`, parser and filter in `functions/_lib/search.ts`, tests in `tests/functions-search.test.ts` with real answers saved in `tests/fixtures/yahoo-search-*.json`). **It is unofficial and undocumented: it can change shape, rate-limit or block at any time.** Both endpoints fail softly: the form shows "Search is not available right now. You can still type the ticker." and lists show the ticker without a name; nothing else breaks.
+
+| Endpoint | Input | Answer |
+|---|---|---|
+| `/api/search` | `q`: trimmed, control characters stripped, 2 to 40 characters, else 400 `q must be 2 to 40 characters` | `{ results: [{ symbol, name, exchange, type: 'Equity' \| 'ETF', region: 'US' \| 'EU' }], asOf }`, at most 8, in Yahoo's relevance order. 502 `search unavailable` when Yahoo fails (never upstream text) |
+| `/api/names` | `symbols`: same rules as `/api/quotes` (max 25, 400 on bad input) | `{ names: { SYMBOL: name }, errors: [{ symbol, reason }], asOf }`. One search per symbol, the result whose symbol equals the requested one. A symbol Yahoo does not know is absent. 502 `names unavailable` only when every lookup failed |
+
+- Filter: only `EQUITY` and `ETF` rows whose symbol passes the app's ticker rule (`regionOf` in `functions/_lib/symbols.ts`: US = no dot, EU = the euro-area suffixes). Futures (`SNVDA=F`), indices, funds, other countries (`.TO`, `.SG`, `.L`, `.F`) and OTC listings (`LVMUY`) are dropped, so fewer than 8 rows can come back. `name` is `longname`, else `shortname` (Yahoo cuts that at 30 characters), at most 100 characters, control characters stripped. `tests/functions-search.test.ts` also compares the client rule in `src/lib/portfolio.ts` with the server rule on every two-letter suffix, so the two lists cannot drift apart silently.
+- Caches: search answers 1 h per lowercase query, in memory only (each typed prefix is its own key and KV allows about 1000 writes a day); names 7 days per symbol (KV when bound). Failures and "no match" are never cached. The browser may keep a search answer 1 h and a complete names answer 1 day.
+- Limits: their own per-IP counter of 40 a minute, shared by the two endpoints and separate from the 60 a minute of the data endpoints, so typing cannot eat the quote budget. Over it: 429 with `Retry-After`. `/api/names` makes at most 25 searches per call (two requests each with the single retry), inside the 50-subrequest free-plan cap.
+
 ### Market check on entry
 
 The add and edit position dialog and the watchlist form ask the market before they save (`src/features/dashboard/marketCheck.ts` for the rules, `data/useMarketCheck.ts` for the requests, tests in `tests/market-check.test.ts`).
@@ -158,6 +171,14 @@ The add and edit position dialog and the watchlist form ask the market before th
 - Cost: one quote call per save (none when the preview already looked the ticker up) and at most one history call. Both go through the same per-IP rate limit and 6 h or short caches as the dashboard's own requests.
 - This is a convenience for the person typing, not a security control. The database is written straight from the browser (Supabase with row level security), so anyone can bypass these checks; the only protection of the data is the row level security policies.
 
+### Ticker suggestions and names (dashboard)
+
+- The ticker field of the add / edit position dialog and of the watchlist form is a combobox (`TickerCombobox.tsx`, ARIA 1.2: `role=combobox`, `aria-expanded`, `aria-controls`, `aria-autocomplete=list`, `aria-activedescendant`, listbox of options). After 2 characters and a 250 ms pause it shows up to 8 suggestions ("NVDA  NVIDIA Corporation" over a muted "NASDAQ · Equity"). Typing "NVIDIA" finds NVDA, "NV" proposes NVDA, NVDL, NVO and the like.
+- Keys (`comboKeys.ts`, a pure function with tests): ArrowDown / ArrowUp open and move (wrapping), Enter picks the highlighted row (with none highlighted it submits the form as before), Escape closes the list only and a second Escape closes the dialog, Tab closes the list and keeps the typed text. A click or tap picks. Picking fills the ticker in capitals; the preview line then reads "NVIDIA Corporation · Now 354.07 USD".
+- States: "Searching", "No match. You can still type the exact ticker.", "Search is not available right now. You can still type the ticker.". Typing a full ticker by hand works exactly as before and the market check on save is unchanged. The panel flips above the field when there is no room below and stays inside the viewport at 360 px; the preview line waits while the panel is open.
+- The field accepts up to 40 characters now (a company name); saving still requires a valid ticker, with the same messages as before.
+- Names: the positions table and cards and the watchlist rows show the company name under the ticker, muted and cut with an ellipsis. `useNames` (`data/useNames.ts`) asks `/api/names` once per ticker per session, shares the answers between components and never blocks rendering; no name means the ticker alone. `useSymbolSearch` (`data/useSymbolSearch.ts`) debounces, cancels and ignores stale answers and keeps a 50-entry memory cache.
+
 ## Free-tier limits
 
 Figures marked "documented" come from comments in this code or the provider docs when it was written and were not re-verified. Where unsure, check the provider's current terms.
@@ -168,6 +189,7 @@ Figures marked "documented" come from comments in this code or the provider docs
 | Twelve Data free | 8 credits/min, 800/day. Its free (Basic) plan covers US stocks, forex and crypto only; Paris, Frankfurt and Amsterdam need a paid plan (checked on its pricing and exchanges pages, 2026-11-24) | On the free plan do NOT set `TWELVE_DATA_API_KEY`: every EU symbol would spend a call on a refused request before Yahoo answers. EU quotes come from Yahoo |
 | Frankfurter | No key; limits not verified | Check the provider's current terms. FX is cached 6 h, so few calls |
 | Yahoo chart | Unofficial, no published limits, may block or break | Check for 429s; it is the fallback and the recommendations source |
+| Yahoo search | Unofficial, no published limits, may block or change shape | `/api/search` and `/api/names` only: a failure costs the suggestions and the names, nothing else. Own limiter, 40 a minute per IP |
 | X API | Free tier does not include recent search (403) | The X API source shows `error`, nothing else breaks |
 | Cloudflare Pages Functions, free plan | 50 subrequests per invocation; free-plan request and CPU limits apply (check current terms) | 25 symbols falling through several providers can hit 50. Recommendations budget their extras for it |
 | Cloudflare KV, free tier | About 1000 writes a day (per `cache.ts`) | Only entries with TTL of 15 min or more go to KV |
@@ -186,6 +208,8 @@ Figures marked "documented" come from comments in this code or the provider docs
 | Earnings | 6 h | Raw calendar cached per (from, to) and filtered afterwards |
 | Recommendations | 6 h | One entry for the whole universe; the region filter is applied after |
 | History | 6 h | One entry per symbol and range (KV when bound) |
+| Search | 1 h | One entry per lowercase query, memory only |
+| Names | 7 days | One entry per symbol (KV when bound); a symbol Yahoo does not know is not cached |
 | Digest | 30 min | Not cached when every source errored. The browser cache drops to 60 s when a source errored |
 | News | 15 min | Defined in `TTL`, not used by any endpoint at the time of writing |
 | Basic financials | 24 h | Defined in `TTL`, not used by any endpoint at the time of writing |
@@ -278,6 +302,7 @@ Check these now and then (monthly is a reasonable rhythm), and after any provide
 
 - [ ] Stooq: known broken for server fetches at the time of writing (challenge page or 404). Re-test `https://stooq.com/q/d/l/?s=mc.fr&i=d`; if it works again, consider moving it up the EU order in `functions/_lib/chain.ts`.
 - [ ] Yahoo unofficial endpoint (`query1.finance.yahoo.com/v8/finance/chart`): it carries US fallback, EU quotes and all recommendations. Watch `/api/quotes` `errors` and a failing `/api/recommendations` (502). Needs the User-Agent header in `providers/yahoo.ts`.
+- [ ] Yahoo search endpoint (`query2.finance.yahoo.com/v1/finance/search`): suggestions and company names. Re-run the curl from `tests/fixtures/yahoo-search-*.json` (with a `User-Agent`) and compare the shape (`quotes[].symbol, shortname, longname, quoteType, exchDisp`). A failing `/api/search` (502) only removes suggestions.
 - [ ] RSS feeds: OECD Ecoscope URL (`oecdecoscope.blog/feed/`), IMF (none available, check whether imf.org published one), any X bridge URLs in `X_RSS_URLS`. Use the curl check above and read `sources` in `/api/digest`.
 - [ ] Keys: Finnhub and Twelve Data key expiry or revocation. Symptom: US and EU quotes silently fall back to Yahoo, `/api/earnings` or recommendations extras go empty. Free-tier terms can change, so re-read them.
 - [ ] Curated recommendations universe: each symbol in `functions/_lib/recommendations/universe.ts` must still resolve on Yahoo (tickers get renamed or delisted). A missing one just drops from the list.
@@ -295,6 +320,7 @@ Check these now and then (monthly is a reasonable rhythm), and after any provide
 - Without a Finnhub key there is no beta, no company news and no earnings; without Twelve Data the EU chain is Yahoo only.
 - Rate limiting is best effort (per isolate memory), not a shared counter. That includes Ask AI's 5 a minute and 30 an hour.
 - Ask AI has not been run against the live Gemini or Groq APIs, and the Gemini key header is unverified (see Ask AI). Answers are AI-generated and can be wrong. The same-origin check stops other web pages from using the endpoint through a visitor's browser, not a script calling it directly.
+- Ticker suggestions and company names come from an unofficial Yahoo search endpoint that can change or block without notice. A name appears only when Yahoo knows the symbol, and only US and euro-area listings are offered (other countries, futures and OTC symbols are filtered out), so a search can return fewer than 8 rows.
 - Quote and recommendation figures can be delayed or stale (60 s and 6 h caches), and Yahoo is unofficial.
 - Savings projections are illustrative, not forecasts.
 - The X API source and the Grok adapter have not been run against live services.

@@ -81,3 +81,10 @@ export type HistorySeries = { symbol: string; currency: string; points: HistoryP
 export type HistoryError = { symbol: string; reason: string };
 
 export type HistoryResponse = { series: HistorySeries[]; errors: HistoryError[]; range: HistoryRange; asOf: string };
+
+// /api/search (ticker suggestions) and /api/names (company names). Only US and euro-area stocks and ETFs; Yahoo's relevance order.
+export type SearchResult = { symbol: string; name: string; exchange: string; type: 'Equity' | 'ETF'; region: 'US' | 'EU' };
+
+export type SearchResponse = { results: SearchResult[]; asOf: string };
+
+export type NamesResponse = { names: Record<string, string>; errors: { symbol: string; reason: string }[]; asOf: string };

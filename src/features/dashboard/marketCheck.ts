@@ -26,7 +26,9 @@ export const amountText = (amount: number, currency: string): string => {
   return `${new Intl.NumberFormat('en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount)} ${currency}`;
 };
 
-export const previewText = (lookup: Extract<QuoteLookup, { kind: 'found' }>): string => `Now ${amountText(lookup.price, lookup.currency)}`;
+// "NVIDIA Corporation · Now 354.07 USD"; the name is left out until it is known
+export const previewText = (lookup: Extract<QuoteLookup, { kind: 'found' }>, name?: string): string =>
+  `${name ? `${name} · ` : ''}Now ${amountText(lookup.price, lookup.currency)}`;
 
 const RANGES: HistoryRange[] = ['1m', '3m', '6m', '1y', '5y'];
 const MARGIN_DAYS = 5; // a weekend or a long holiday before the buy date must still leave a close inside the range

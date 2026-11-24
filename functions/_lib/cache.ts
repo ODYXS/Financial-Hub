@@ -1,7 +1,7 @@
 // Two-layer cache: in-memory Map per isolate, plus KV (MARKET_CACHE) when bound and the TTL is long enough.
 import type { Env } from './types';
 
-export const TTL = { quotes: 60, fx: 21600, basicFinancials: 86400, news: 900, earnings: 21600, recommendations: 21600, digest: 1800, history: 21600 } as const;
+export const TTL = { quotes: 60, fx: 21600, basicFinancials: 86400, news: 900, earnings: 21600, recommendations: 21600, digest: 1800, history: 21600, search: 3600, names: 604800 } as const;
 
 // KV free tier allows ~1000 writes a day, so short-lived entries (quotes) stay in memory only.
 const KV_MIN_TTL = 900;

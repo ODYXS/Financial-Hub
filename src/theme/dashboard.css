@@ -233,3 +233,36 @@ html.rh .dash-hint.bad{color:var(--loss);font-weight:var(--w-semibold)}
 .dash-news a{color:var(--ink);overflow-wrap:anywhere}
 .dash-disc{margin:auto 0 0;color:var(--muted);font-size:.78rem}
 .dash-asof{margin:0;text-align:right}
+
+/* company names next to tickers: muted, one line, cut with an ellipsis so rows keep their balance */
+.dash-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dash-table .dash-name{max-width:13rem}   /* table cells never wrap, so the name needs its own ceiling */
+.dash-pname{flex:1 1 auto;min-width:0}
+.dash-pcard>*{min-width:0}   /* a grid item otherwise grows to its longest unbroken line, the name */
+
+/* ticker combobox (TickerCombobox.tsx): the panel copies the Select list, with rows of "TICKER  Name" over a muted "Exchange · Type" */
+.cb{position:relative;min-width:0}
+.cb[data-open]{z-index:var(--z-lifted)}
+.dash-card:has(.cb[data-open]){z-index:var(--z-lifted)}   /* the card is its own stacking context: lift it above the cards below */
+.dash-watch-form{position:relative}
+.dash-watch-form .cb{position:static}   /* in the inline form the panel spans the whole form, Add button included: more room for names on a phone */
+.cb-pop{position:absolute;inset-inline:0;top:calc(100% + var(--sp-2));z-index:1;padding:var(--sp-2);overflow-y:auto;overscroll-behavior:contain;border-radius:var(--r-in);
+  background-color:var(--solid);box-shadow:inset 0 var(--bw) 0 var(--edge),inset 0 0 0 var(--bw) var(--hair),var(--shadow-3)}   /* fully opaque, like the Select list */
+.cb-pop.up{top:auto;bottom:calc(100% + var(--sp-2))}
+.cb-list{margin:0;padding:0;list-style:none}
+.cb-list:empty{display:none}
+.cb-opt{display:grid;align-content:center;min-height:48px;padding:var(--sp-1) var(--sp-3);border-radius:calc(var(--r-in) - var(--sp-2));cursor:pointer;user-select:none;
+  transition:background-color var(--dur-1) var(--ease)}
+.cb-opt[data-active]{background:color-mix(in oklab,var(--accent) 18%,transparent);box-shadow:inset 0 0 0 var(--bw) color-mix(in oklab,var(--accent) 55%,transparent)}
+.cb-main{display:flex;align-items:baseline;gap:var(--sp-2);min-width:0}
+.cb-main b{flex:none;font-weight:var(--w-semibold)}
+.cb-name,.cb-meta{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cb-meta{color:var(--muted);font-size:.78rem}
+.cb-info{display:flex;align-items:center;gap:var(--sp-2);margin:0;padding:var(--sp-3);color:var(--muted);font-size:.9rem}
+@media (prefers-reduced-motion:no-preference){
+  .cb-pop{animation:cb-in var(--dur-2) var(--ease) both}
+  .cb-pop.up{animation-name:cb-in-up}
+}
+@media (prefers-reduced-motion:reduce){.cb-opt{transition:none}}
+@keyframes cb-in{from{opacity:0;transform:translateY(calc(var(--sp-2) * -1))}}
+@keyframes cb-in-up{from{opacity:0;transform:translateY(var(--sp-2))}}

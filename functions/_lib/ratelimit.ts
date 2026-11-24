@@ -1,16 +1,18 @@
 // Per-IP fixed-window limiters. Best effort only: state lives in one isolate's memory, so it resets on restart and is not shared
 // between Cloudflare locations. shortcut: use the Rate Limiting binding if abuse appears.
-// Data endpoints: 60 requests a minute. Ask AI (it spends model quota): 5 a minute and 30 an hour, counted separately.
+// Data endpoints: 60 requests a minute. Search and names (typing fires many): 40 a minute on their own counter, so they cannot eat the data budget.
+// Ask AI (it spends model quota): 5 a minute and 30 an hour, counted separately.
 import { errorJson } from './http';
 
 type Window = { limit: number; ms: number; hits: Map<string, { count: number; resetAt: number }> };
 const windowOf = (limit: number, ms: number): Window => ({ limit, ms, hits: new Map() });
 
 const DATA = windowOf(60, 60_000);
+const SEARCH = windowOf(40, 60_000);
 const ASK_MINUTE = windowOf(5, 60_000);
 const ASK_HOUR = windowOf(30, 3_600_000);
 
-export const clearRateLimit = () => [DATA, ASK_MINUTE, ASK_HOUR].forEach((w) => w.hits.clear());
+export const clearRateLimit = () => [DATA, SEARCH, ASK_MINUTE, ASK_HOUR].forEach((w) => w.hits.clear());
 
 const clientIp = (request: Request) => request.headers.get('CF-Connecting-IP') ?? 'unknown';
 
@@ -39,3 +41,4 @@ const limited = (request: Request, windows: Window[], now: number): Response | n
 // Returns a 429 response when the caller is over the limit, otherwise null.
 export const rateLimited = (request: Request, now = Date.now()): Response | null => limited(request, [DATA], now);
 export const askRateLimited = (request: Request, now = Date.now()): Response | null => limited(request, [ASK_MINUTE, ASK_HOUR], now);
+export const searchRateLimited = (request: Request, now = Date.now()): Response | null => limited(request, [SEARCH], now);

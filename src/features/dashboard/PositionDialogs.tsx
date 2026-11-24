@@ -2,18 +2,23 @@
 // with aria-invalid and aria-describedby; a failed save shows the hook's plain message.
 // Saving also checks the market (see marketCheck.ts): the ticker must exist (hard block), and a buy price far from that day's close gets a
 // soft warning step with Edit / Save anyway. A convenience for the user, not a security control.
+// The ticker field suggests matches while typing (TickerCombobox); a picked suggestion leads the preview line with the company name.
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Pill } from '../../components/Pill';
 import { regionOfTicker, validatePosition } from '../../lib/portfolio';
+import type { SearchResult } from '../../lib/apiTypes';
 import type { Position, PositionInput, Region } from '../../lib/portfolio';
 import { localToday } from './dashboardMath';
 import { Dialog } from './Dialog';
 import { useMarketCheck } from './data/useMarketCheck';
+import { seedName, useNames } from './data/useNames';
+import { SEARCH_MAX } from './data/useSymbolSearch';
 import type { MutationResult } from './data/useOwnedRows';
 import { NOT_FOUND_MESSAGE, OFFLINE_MESSAGE, PRICE_NOTE } from './marketCheck';
 import { previewHint, Spin } from './MarketHint';
 import { RadioGroup } from './RadioGroup';
+import { TickerCombobox } from './TickerCombobox';
 
 const MARKETS = [
   { value: 'US', label: 'US' },
@@ -60,11 +65,13 @@ export const PositionDialog = ({ position, opener, onSubmit, onClose }: Position
   const [checking, setChecking] = useState(false); // asking the market, before anything is saved
   const [missing, setMissing] = useState<string | null>(null); // the ticker the market does not know; its error follows the field
   const [warning, setWarning] = useState<string | null>(null); // set = the soft price warning step replaces the form
+  const [listOpen, setListOpen] = useState(false); // the suggestion panel is on screen: the preview line waits
   const form = useRef<HTMLFormElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const returning = useRef(false);
   const alive = useRef(true);
   const { lookup, checkPrice, preview, onBlur } = useMarketCheck(ticker);
+  const names = useNames(preview !== null && preview !== 'checking' && preview.kind === 'found' ? [ticker] : []); // only a ticker the market found is worth a name lookup
 
   // a check still in flight when the dialog closes must not save or show anything
   useEffect(() => {
@@ -92,6 +99,11 @@ export const PositionDialog = ({ position, opener, onSubmit, onClose }: Position
     setTicker(value);
     const derived = regionOfTicker(value.trim());
     if (!picked && derived) setRegion(derived);
+  };
+
+  const pickSuggestion = (r: SearchResult) => {
+    seedName(r.symbol, r.name);
+    changeTicker(r.symbol);
   };
 
   const input = (): PositionInput => ({ ticker, region, quantity, buy_price: price, buy_date: date });
@@ -146,7 +158,7 @@ export const PositionDialog = ({ position, opener, onSubmit, onClose }: Position
   };
 
   const tickerError = errors.ticker ?? (missing !== null && missing === ticker.trim().toUpperCase() ? NOT_FOUND_MESSAGE : undefined);
-  const { node: hint, bad } = tickerError ? { node: null, bad: false } : previewHint(preview);
+  const { node: hint, bad } = tickerError || listOpen ? { node: null, bad: false } : previewHint(preview, names[ticker.trim().toUpperCase()]);
 
   return (
     <Dialog titleId="pos-title" title={position ? `Edit ${position.ticker}` : 'Add position'} opener={opener} busy={pending} onClose={onClose} onEscape={warning !== null ? edit : undefined}>
@@ -165,7 +177,7 @@ export const PositionDialog = ({ position, opener, onSubmit, onClose }: Position
       ) : (
         <form className="dash-form" ref={form} noValidate onSubmit={(e) => void submit(e)}>
           <Field id="pos-ticker" label="Ticker" error={tickerError} hint={hint} hintBad={bad}>
-            <input {...aria('pos-ticker', tickerError, true)} data-autofocus type="text" value={ticker} readOnly={pending || checking} maxLength={12} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="AAPL or MC.PA" onChange={(e) => changeTicker(e.target.value)} onBlur={onBlur} />
+            <TickerCombobox {...aria('pos-ticker', tickerError, true)} data-autofocus value={ticker} readOnly={pending || checking} maxLength={SEARCH_MAX} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="AAPL, MC.PA or a company name" onChange={changeTicker} onPick={pickSuggestion} onOpenChange={setListOpen} onBlur={onBlur} />
           </Field>
           <div className="dash-field">
             <span className="dash-lab">Market</span>

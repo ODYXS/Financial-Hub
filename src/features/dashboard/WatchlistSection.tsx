@@ -1,21 +1,24 @@
 // Watchlist: inline add form (ticker only, checked against the market before it is added), live price and day change per item, remove button,
-// empty state. Separate from positions.
+// empty state. Separate from positions. The ticker field suggests matches while typing and each row shows the company name.
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Pill } from '../../components/Pill';
 import { Sparkline } from '../../components/charts/Sparkline';
-import type { Quote } from '../../lib/apiTypes';
+import type { Quote, SearchResult } from '../../lib/apiTypes';
 import { validateWatchlistTicker } from '../../lib/portfolio';
 import type { WatchlistItem } from '../../lib/portfolio';
 import { safeMoney } from './dashboardMath';
 import { useCurrency } from './data/CurrencyContext';
 import { useMarketCheck } from './data/useMarketCheck';
+import { seedName, useNames } from './data/useNames';
 import type { MutationResult, RowsStatus } from './data/useOwnedRows';
 import { useSymbolHistory } from './data/usePortfolioHistory';
+import { SEARCH_MAX } from './data/useSymbolSearch';
 import { trendTone } from './evolutionMath';
 import { NOT_FOUND_MESSAGE, OFFLINE_MESSAGE } from './marketCheck';
 import { previewHint, Spin } from './MarketHint';
 import { SignedPct } from './Signed';
+import { TickerCombobox } from './TickerCombobox';
 
 type WatchlistSectionProps = {
   items: WatchlistItem[];
@@ -31,7 +34,9 @@ export const WatchlistSection = ({ items, quotes, status, error, onAdd, onRemove
   const [ticker, setTicker] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null); // 'check' (asking the market), 'add' or the id being removed
+  const [listOpen, setListOpen] = useState(false); // the suggestion panel is on screen: the preview line waits
   const { lookup, preview, onBlur } = useMarketCheck(ticker);
+  const names = useNames([...items.map((i) => i.ticker), ...(preview !== null && preview !== 'checking' && preview.kind === 'found' ? [ticker] : [])]);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -62,7 +67,13 @@ export const WatchlistSection = ({ items, quotes, status, error, onAdd, onRemove
     else setProblem(result.fieldErrors?.ticker ?? result.message);
   };
 
-  const { node: hint, bad } = problem ? { node: null, bad: false } : previewHint(preview);
+  const { node: hint, bad } = problem || listOpen ? { node: null, bad: false } : previewHint(preview, names[ticker.trim().toUpperCase()]);
+
+  const pickSuggestion = (r: SearchResult) => {
+    seedName(r.symbol, r.name);
+    setTicker(r.symbol);
+    setProblem(null);
+  };
 
   const remove = async (id: string) => {
     if (busy) return;
@@ -79,8 +90,8 @@ export const WatchlistSection = ({ items, quotes, status, error, onAdd, onRemove
       <form className="dash-watch-form" noValidate onSubmit={(e) => void add(e)}>
         <div className="dash-field">
           <label htmlFor="watch-ticker" className="sr">Ticker to watch</label>
-          <input id="watch-ticker" type="text" value={ticker} readOnly={busy === 'add' || busy === 'check'} maxLength={12} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="Ticker, e.g. MSFT"
-            aria-invalid={problem ? true : undefined} aria-describedby={[problem && 'watch-err', 'watch-hint'].filter(Boolean).join(' ')} onChange={(e) => { setTicker(e.target.value); setProblem(null); }} onBlur={onBlur} />
+          <TickerCombobox id="watch-ticker" value={ticker} readOnly={busy === 'add' || busy === 'check'} maxLength={SEARCH_MAX} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="Ticker or company name"
+            aria-invalid={problem ? true : undefined} aria-describedby={[problem && 'watch-err', 'watch-hint'].filter(Boolean).join(' ')} onChange={(v) => { setTicker(v); setProblem(null); }} onPick={pickSuggestion} onOpenChange={setListOpen} onBlur={onBlur} />
         </div>
         <Pill variant="primary" type="submit" disabled={busy !== null}>{busy === 'check' ? 'Checking...' : 'Add'}</Pill>
       </form>
@@ -97,7 +108,10 @@ export const WatchlistSection = ({ items, quotes, status, error, onAdd, onRemove
             const closes = histories[item.ticker.toUpperCase()]?.points.map((pt) => pt.c);
             return (
               <li key={item.id} className="dash-watch-row">
-                <span className="dash-watch-name"><b>{item.ticker}</b> <span className="dash-badge">{item.region}</span></span>
+                <span className="dash-watch-name">
+                  <b>{item.ticker}</b> <span className="dash-badge">{item.region}</span>
+                  {names[item.ticker.toUpperCase()] && <span className="dash-note-sm dash-name">{names[item.ticker.toUpperCase()]}</span>}
+                </span>
                 <span>{q ? safeMoney(format, q.price, q.currency) : <span className="dash-na">&mdash;<span className="sr"> no live price</span></span>}</span>
                 <span>{q ? <SignedPct value={q.changePct} /> : null}</span>
                 {closes && closes.length > 1 && (

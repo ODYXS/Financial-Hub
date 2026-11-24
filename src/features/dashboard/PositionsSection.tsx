@@ -1,4 +1,5 @@
 // Positions: a table from 700px up, a card list below, add / edit / delete dialogs, empty, loading and error states.
+// The company name sits under each ticker once /api/names has answered; until then (or when Yahoo does not know it) the ticker stands alone.
 import { useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { Pill } from '../../components/Pill';
@@ -6,6 +7,7 @@ import type { Quote } from '../../lib/apiTypes';
 import type { PortfolioRow, Position, PositionInput } from '../../lib/portfolio';
 import { safeMoney } from './dashboardMath';
 import { useCurrency } from './data/CurrencyContext';
+import { useNames } from './data/useNames';
 import type { MutationResult, RowsStatus } from './data/useOwnedRows';
 import { DeleteDialog, PositionDialog } from './PositionDialogs';
 import { SignedMoney, SignedPct } from './Signed';
@@ -34,6 +36,7 @@ const TRASH = 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3';
 
 export const PositionsSection = ({ rows, quotes, status, error, onAdd, onUpdate, onRemove }: PositionsSectionProps) => {
   const { format } = useCurrency();
+  const names = useNames(status === 'ready' ? rows.map((r) => r.position.ticker) : []);
   const [open, setOpen] = useState<Open | null>(null);
   const launch = (kind: Open['kind'], position?: Position) => (e: MouseEvent<HTMLElement>) => setOpen({ kind, position, opener: e.currentTarget });
   const close = () => setOpen(null);
@@ -68,6 +71,7 @@ export const PositionsSection = ({ rows, quotes, status, error, onAdd, onUpdate,
   const ticker = (p: Position, note: string | null) => (
     <>
       <b>{p.ticker}</b> <span className="dash-badge">{p.region}</span>
+      {names[p.ticker.toUpperCase()] && <span className="dash-note-sm dash-name">{names[p.ticker.toUpperCase()]}</span>}
       {note && <span className="dash-note-sm">{note}</span>}
     </>
   );
@@ -131,7 +135,7 @@ export const PositionsSection = ({ rows, quotes, status, error, onAdd, onUpdate,
               return (
                 <li key={row.position.id} className="dash-pcard">
                   <div className="dash-pcard-head">
-                    <span>{ticker(row.position, f.note)}</span>
+                    <span className="dash-pname">{ticker(row.position, f.note)}</span>
                     {actions(row.position)}
                   </div>
                   <dl>

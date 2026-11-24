@@ -8,8 +8,10 @@ import * as earnings from './api/earnings';
 import * as fx from './api/fx';
 import * as health from './api/health';
 import * as history from './api/history';
+import * as names from './api/names';
 import * as quotes from './api/quotes';
 import * as recommendations from './api/recommendations';
+import * as search from './api/search';
 import { errorJson } from './_lib/http';
 import type { Env } from './_lib/types';
 
@@ -26,8 +28,10 @@ export const ROUTES: Record<string, Route | undefined> = {
   '/api/fx': read(fx.onRequestGet),
   '/api/health': read(health.onRequestGet),
   '/api/history': read(history.onRequestGet),
+  '/api/names': read(names.onRequestGet),
   '/api/quotes': read(quotes.onRequestGet),
   '/api/recommendations': read(recommendations.onRequestGet),
+  '/api/search': read(search.onRequestGet),
 };
 
 export const route = async (request: Request, env: WorkerEnv): Promise<Response> => {

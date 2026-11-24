@@ -2,6 +2,9 @@
 
 export type Region = 'US' | 'EU';
 
+// One ticker suggestion from /api/search. name is the company or fund name, exchange its display name (NASDAQ, Paris).
+export type SearchResult = { symbol: string; name: string; exchange: string; type: 'Equity' | 'ETF'; region: Region };
+
 export type Quote = {
   symbol: string;
   price: number;
