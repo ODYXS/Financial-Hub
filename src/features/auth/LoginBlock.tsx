@@ -3,7 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode, RefObject } from 'react';
 import { Pill } from '../../components/Pill';
-import { CODE_INCOMPLETE, EMAIL_MAX, MESSAGES, isCode, normalizeEmail } from './authErrors';
+import { CODE_INCOMPLETE, EMAIL_LOGIN, EMAIL_MAX, MESSAGES, isCode, normalizeEmail } from './authErrors';
 import type { AuthResult } from './authErrors';
 import { OtpInput } from './OtpInput';
 import { useAuth } from './useAuth';
@@ -78,10 +78,11 @@ type BlockProps = {
   autoFocus?: boolean; // focus the email field on mount (inside a dialog)
   bare?: boolean; // no card of its own and no first-step title: a Dialog already provides both
   as?: 'h1' | 'h2';
+  emailLogin?: boolean; // show the email-code option (default: the EMAIL_LOGIN switch)
   onDone?: () => void;
 };
 
-export const LoginBlock = ({ actions, configured = true, autoFocus = false, bare = false, as: Heading = 'h1', onDone }: BlockProps) => {
+export const LoginBlock = ({ actions, configured = true, autoFocus = false, bare = false, as: Heading = 'h1', emailLogin = EMAIL_LOGIN, onDone }: BlockProps) => {
   const [step, setStep] = useState<Step>('choose');
   const [dir, setDir] = useState<'fwd' | 'back' | null>(null); // null on the first render: nothing slides in
   const [email, setEmail] = useState('');
@@ -236,14 +237,14 @@ export const LoginBlock = ({ actions, configured = true, autoFocus = false, bare
       <>
         <div className="auth-head">
           {!bare && <Heading id={titleId} className="auth-title">Sign in to ODYXS</Heading>}
-          <p className="auth-copy">Use your Google account, or get a one-time code by email. No password to keep.</p>
+          <p className="auth-copy">{emailLogin ? 'Use your Google account, or get a one-time code by email. No password to keep.' : 'Use your Google account. No password to keep.'}</p>
         </div>
-        <Pill className="auth-wide" disabled={locked} onClick={() => void chooseGoogle()}>
+        <Pill variant={emailLogin ? undefined : 'primary'} className="auth-wide" disabled={locked} onClick={() => void chooseGoogle()}>
           {busy === 'google' ? <Spinner /> : <GoogleMark />}
           Continue with Google
         </Pill>
-        <p className="auth-or" aria-hidden="true">or</p>
-        <form className="auth-form" onSubmit={(e) => void sendEmail(e)} noValidate>
+        {emailLogin && <p className="auth-or" aria-hidden="true">or</p>}
+        {emailLogin && <form className="auth-form" onSubmit={(e) => void sendEmail(e)} noValidate>
           <div className={`auth-field${emailBad ? ' err' : ''}`}>
             <label htmlFor={emailId}>Email</label>
             <input
@@ -269,7 +270,7 @@ export const LoginBlock = ({ actions, configured = true, autoFocus = false, bare
             {busy === 'send' && <Spinner />}
             Continue
           </Pill>
-        </form>
+        </form>}
         {off ? <p className="auth-note" role="status">Sign-in is not set up yet. Check back soon.</p> : alertText}
       </>
     );

@@ -76,7 +76,7 @@ export const LegalPage = () => {
         <section id="infrastructure" aria-labelledby="infrastructure-h">
           <h2 id="infrastructure-h">4. Infrastructure</h2>
           <p>
-            ODYXS is hosted on Cloudflare (Pages and Functions). Sign-in and saved data are handled by Supabase, with Google sign-in or a one-time code sent by email. Each account can
+            ODYXS is hosted on Cloudflare (Workers). Sign-in and saved data are handled by Supabase, with Google sign-in. Each account can
             only read and write its own rows.
           </p>
         </section>
@@ -87,7 +87,7 @@ export const LegalPage = () => {
             Signing in is optional. The public pages, including the savings calculator and the newsletter, work without an account. When you sign in, we store:
           </p>
           <ul>
-            <li>your email address, from Google or the one you typed to get a code (this site keeps no copy of an email code);</li>
+            <li>your email address, as provided by your Google account;</li>
             <li>your display currency preference;</li>
             <li>your portfolio positions (ticker, quantity, buy price and date);</li>
             <li>your watchlist.</li>

@@ -51,7 +51,7 @@ export const DevLoginPage = () => {
           ))}
           <Pill variant="ghost" size="compact" onClick={() => setRun((n) => n + 1)}>Restart</Pill>
         </div>
-        <LoginBlock key={`${mode}-${run}`} actions={actions} configured={mode !== 'not-configured'} onDone={() => setRun((n) => n + 1)} />
+        <LoginBlock key={`${mode}-${run}`} emailLogin actions={actions} configured={mode !== 'not-configured'} onDone={() => setRun((n) => n + 1)} />
       </div>
     </div>
   );

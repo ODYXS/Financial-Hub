@@ -6,6 +6,10 @@ export type AuthResult = { ok: true } | { ok: false; message: string };
 export const CODE_LENGTH = 6; // Supabase's default email code length; the README says to keep the project on it
 export const EMAIL_MAX = 254;
 
+// The one switch for email-code sign-in. Off: the sign-in block shows Google only. Turn it on once the Supabase email templates contain
+// {{ .Token }} (that needs custom SMTP), and set the Legal text in LegalPage.tsx back to mention the code. The code flow stays in the repo, unused.
+export const EMAIL_LOGIN = false;
+
 export const MESSAGES: Record<AuthFailure, string> = {
   'invalid-email': 'Enter a valid email address.',
   'invalid-code': 'That code is not right or has expired. Check it, or ask for a new one.',
