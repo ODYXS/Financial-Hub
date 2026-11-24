@@ -21,9 +21,12 @@ describe('cleanSupabaseUrl', () => {
 });
 
 describe('cleanKey', () => {
-  it('trims and turns blank into null', () => {
-    expect(cleanKey(' key\n')).toBe('key');
-    expect(cleanKey('  ')).toBeNull();
-    expect(cleanKey(undefined)).toBeNull();
+  const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.c2lnbmF0dXJl';
+  it('accepts a publishable key and a legacy anon JWT, trimmed', () => {
+    expect(cleanKey(' sb_publishable_AbCd1234_xyz\n')).toBe('sb_publishable_AbCd1234_xyz');
+    expect(cleanKey(jwt)).toBe(jwt);
+  });
+  it('rejects the project id, a secret key, a quoted key, blank and missing', () => {
+    for (const bad of ['vvkottxomxfogifpmqtf', 'sb_secret_AbCd1234_xyz', `"${jwt}"`, 'sb_publishable_', '  ', '', undefined]) expect(cleanKey(bad)).toBeNull();
   });
 });

@@ -11,4 +11,10 @@ export const cleanSupabaseUrl = (raw: string | undefined): string | null => {
   }
 };
 
-export const cleanKey = (raw: string | undefined): string | null => raw?.trim() || null;
+// The browser key is the public one: a "publishable" key (sb_publishable_...) or the older anon JWT (eyJ..., three parts). Anything else (the project id,
+// a secret key, a stray quote) would let Google sign-in finish but break the session, so it counts as not set up. A secret key never belongs in the browser.
+export const cleanKey = (raw: string | undefined): string | null => {
+  const key = raw?.trim();
+  if (!key) return null;
+  return /^sb_publishable_[A-Za-z0-9_-]{8,}$/.test(key) || /^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(key) ? key : null;
+};
