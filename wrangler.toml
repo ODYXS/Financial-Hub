@@ -4,6 +4,9 @@
 name = "financial-hub"
 main = "functions/entry.ts"
 compatibility_date = "2026-11-24"
+# Variables and secrets added in the Cloudflare dashboard are kept when a Git build runs `wrangler deploy` (without this, dashboard text
+# variables would be replaced by this file's contents on every deploy).
+keep_vars = true
 
 [assets]
 directory = "./dist"
