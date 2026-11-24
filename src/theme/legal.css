@@ -1,0 +1,31 @@
+/* ODYXS Legal page (/legal): a short head card, then one content glass card holding the contents list and six sections. Tokens only.
+   Phone first: >= 16px gutter, long words and emails wrap (overflow-wrap:anywhere), nothing scrolls sideways at 360px. Nothing animates. */
+
+.lgl{width:var(--page-w);margin-inline:auto;padding-bottom:var(--sp-6);display:grid;gap:var(--sp-5)}
+.lgl>*{min-width:0}
+.lgl .lgl-card{width:100%;align-items:stretch;gap:var(--sp-5);   /* sections of the article: sp-5, as between page sections */
+  padding:var(--card-pad);text-align:left;overflow-wrap:anywhere}
+.lgl-card>*{min-width:0}
+
+/* the card spans the page column; its text keeps a readable measure, centred in it. Sections: the anchor target clears the fixed top bar */
+.lgl-card :is(section,.lgl-toc){width:100%;max-width:760px;margin-inline:auto}
+.lgl-card section{display:grid;gap:var(--sp-4);scroll-margin-top:calc(var(--bar-top) + var(--bar-h) + var(--sp-4))}
+.lgl-card h2{margin:0;font-size:var(--fs-h2);font-weight:var(--w-semibold);letter-spacing:-.02em;line-height:1.2}
+.lgl-card p{margin:0;line-height:1.65}
+.lgl-card ul:not(.lgl-sources){margin:0;padding-left:var(--sp-5);display:grid;gap:var(--sp-1);line-height:1.65}
+.lgl-card a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--muted);text-underline-offset:3px}
+@media (hover:hover){.lgl-card a:hover{text-decoration-color:var(--ink)}}
+
+/* contents list */
+.lgl-toc{display:grid;gap:var(--sp-2);padding:var(--tile-pad);border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow)}
+.lgl-toc h2{color:var(--muted);font-size:.78rem;font-weight:var(--w-medium);letter-spacing:.06em;text-transform:uppercase}
+.lgl-toc ol{margin:0;padding-left:var(--sp-5);display:grid}
+.lgl-toc a{display:inline-block;padding:var(--sp-2) 0}
+
+/* data sources: one row per source, name then use then status, all as words */
+.lgl-sources{margin:0;padding:0;list-style:none;display:grid;gap:var(--sp-2)}
+.lgl-sources li{display:grid;gap:var(--sp-1);padding:var(--row-pad);border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow);line-height:1.55}
+.lgl-sources b{font-weight:var(--w-semibold)}
+.lgl-status{color:var(--muted);font-size:.9rem}
+.lgl-link{padding:0;border:0;background:none;font:inherit;color:var(--ink);text-decoration:underline;text-decoration-color:var(--muted);text-underline-offset:3px;cursor:pointer}
+@media (hover:hover){.lgl-link:hover{text-decoration-color:var(--ink)}}

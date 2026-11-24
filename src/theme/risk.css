@@ -1,0 +1,71 @@
+/* Risk check card: the meter, the factor blocks and the ideas disclosure list. Tokens only; Night and Day follow the tokens. Nothing runs at rest:
+   the only motion is on a change (marker slide, disclosure open or close) and it is off under prefers-reduced-motion. Hover only under (hover:hover). */
+
+.risk>*{min-width:0}
+
+/* meter: four equal steps, the active one lit, a marker at the score; the level is always also a word */
+.risk-meter{display:grid;gap:var(--sp-3)}
+.risk-gauge{position:relative;padding-block:var(--sp-2)}
+.risk-segs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-1)}
+.risk-segs i{display:block;height:var(--sp-3);border-radius:var(--r-pill);background:color-mix(in oklab,var(--ink) 14%,transparent)}
+.risk-segs i.low.on{background:var(--gain)}
+.risk-segs i.moderate.on{background:var(--accent)}
+.risk-segs i.elevated.on{background:color-mix(in oklab,var(--accent) 40%,var(--loss))}
+.risk-segs i.high.on{background:var(--loss)}
+.risk-marker{position:absolute;top:50%;width:var(--ic-md);height:var(--ic-md);margin:calc(var(--ic-md) / -2) 0 0 calc(var(--ic-md) / -2);border-radius:50%;background:var(--ink);box-shadow:0 0 0 var(--bw-strong) var(--room)}
+.risk-read{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--sp-1) var(--sp-2)}
+.risk-score{font-size:clamp(1.6rem,6vw,2.4rem);font-weight:var(--w-semibold);letter-spacing:-.02em;line-height:1.1}
+.risk-of{color:var(--muted)}
+.risk-level{margin-left:var(--sp-2);font-size:1.05rem;font-weight:var(--w-semibold)}
+.risk-summary{margin:0;font-size:1rem}
+.risk-skel{display:grid;gap:var(--sp-2)}
+
+/* status chip: icon + word, tinted by status */
+.risk-chip{display:inline-flex;align-items:center;gap:var(--sp-1);padding:0 var(--sp-2);border-radius:var(--r-pill);font-size:.78rem;font-weight:var(--w-semibold);letter-spacing:.04em;white-space:nowrap}
+.risk-chip svg{width:var(--ic-sm);height:var(--ic-sm);flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.risk-chip.ok{color:var(--gain);background:var(--gain-bg)}
+.risk-chip.alert{color:var(--loss);background:var(--loss-bg)}
+.risk-chip.watch{color:var(--ink);background:color-mix(in oklab,var(--accent) 24%,transparent)}
+.risk-chip.unknown{color:var(--muted);box-shadow:inset 0 0 0 var(--bw) var(--hair)}
+
+/* the six factors */
+.risk-factors{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:var(--sp-3)}
+.risk-factor{min-width:0;padding:var(--tile-pad);border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow);display:flex;flex-direction:column;gap:var(--sp-2)}
+.risk-factor-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-1) var(--sp-2)}
+.risk-factor-value{margin:0;font-size:1.05rem;font-weight:var(--w-semibold);letter-spacing:-.01em;overflow-wrap:anywhere}
+.risk-rule{margin:0;color:var(--muted);font-size:.78rem}
+
+/* ideas: a one-at-a-time disclosure list; the panel opens by growing its grid row, closed panels are out of the tab order (visibility) */
+.risk-ideas{display:grid;gap:var(--sp-3)}
+.risk-ideas-h{margin:0;font-size:1.05rem;font-weight:var(--w-semibold)}
+.risk-idea-list{margin:0;padding:0;list-style:none;display:grid;gap:var(--sp-2)}
+.risk-idea{min-width:0;border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow)}
+.risk-idea-title{margin:0;font:inherit}
+.risk-idea-btn{width:100%;min-height:var(--field-h);padding:var(--sp-2) var(--tile-pad);display:flex;align-items:center;gap:var(--sp-3);border:0;border-radius:var(--r-in);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.risk-idea-btn:focus{outline:none}
+.risk-idea-btn:focus-visible{outline:2px solid color-mix(in oklab,var(--ink) 75%,transparent);outline-offset:calc(var(--sp-1) * -1)}
+.risk-idea-name{flex:1 1 auto;min-width:0;font-weight:var(--w-semibold)}
+.risk-idea-arrow{width:var(--ic-md);height:var(--ic-md);flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.risk-idea.is-open .risk-idea-arrow{transform:rotate(180deg)}
+.risk-idea-panel{display:grid;grid-template-rows:0fr;visibility:hidden}
+.risk-idea.is-open .risk-idea-panel{grid-template-rows:1fr;visibility:visible}
+.risk-idea-inner{min-height:0;overflow:hidden}
+.risk-idea-body{display:grid;gap:var(--sp-2);padding:0 var(--tile-pad) var(--tile-pad)}
+.risk-idea-body>*{margin:0;min-width:0}
+.risk-idea-body .dash-k{margin-top:var(--sp-2)}
+.risk-options{padding-left:var(--sp-5)}
+.risk-examples{padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:var(--sp-2)}
+.risk-example{min-width:0;padding:var(--sp-2) var(--sp-3);border-radius:var(--r-md);box-shadow:inset 0 0 0 var(--bw) var(--hair);display:grid;gap:var(--sp-1)}
+.risk-example>*{overflow-wrap:anywhere}
+.risk-example-detail{font-size:.86rem}
+.risk-disc{margin:0;color:var(--muted);font-size:.82rem}
+.risk-disc a{color:var(--ink)}
+@media (hover:hover){.risk-idea-btn:hover{background:color-mix(in oklab,var(--accent) 10%,transparent)}}
+@media (prefers-reduced-motion:no-preference){
+  .risk-marker{transition:left var(--dur-3) var(--ease)}
+  .risk-idea-arrow{transition:transform var(--dur-2) var(--ease)}
+  .risk-idea-panel{transition:grid-template-rows var(--dur-2) var(--ease),visibility 0s linear var(--dur-2)}
+  .risk-idea.is-open .risk-idea-panel{transition:grid-template-rows var(--dur-2) var(--ease),visibility 0s}
+}
+.risk-notes{display:grid;gap:var(--sp-1)}
+.risk-notes:empty{display:none}

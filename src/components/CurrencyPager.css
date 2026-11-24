@@ -1,0 +1,36 @@
+/* Currency pager: one --field-h dock (--dock-pad padding round the controls), the same height as the other docks, inputs and the Select. The belt holds all currencies side by side, 100% of the window per page;
+   the mark rides inside the belt, so it travels with the labels. Mark radius = dock radius minus the dock padding (concentric).
+   Motion only where allowed and only when the page or choice changes; hover only under (hover:hover). */
+
+.ccy-pager{--ccy-pad:var(--dock-pad);--ccy-h:calc(var(--field-h) - 2 * var(--dock-pad));width:100%;height:var(--field-h);padding:var(--ccy-pad);gap:var(--sp-1);border-radius:var(--r-pill)}
+.ccy-arrow{flex:none;display:grid;place-items:center;width:var(--ccy-h);height:var(--ccy-h);padding:0;border:0;border-radius:calc(var(--r-pill) - var(--ccy-pad));
+  background:transparent;color:var(--ink);cursor:pointer;transition:background-color var(--dur-2) var(--ease),transform var(--dur-2) var(--soft-spring)}
+.ccy-arrow svg{width:var(--ic-md);height:var(--ic-md);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ccy-arrow:active:not([aria-disabled="true"]){transform:scale(.92)}
+@media (hover:hover){.ccy-arrow:hover:not([aria-disabled="true"]){background:color-mix(in oklab,var(--accent) 22%,transparent)}}
+
+.ccy-window{flex:1 1 0;min-width:0;height:var(--ccy-h);overflow:hidden;border-radius:calc(var(--r-pill) - var(--ccy-pad));container-type:inline-size}
+.ccy-belt{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);width:calc(var(--pages) * 100%);height:100%;
+  transform:translateX(calc(var(--p) * -100% / var(--pages)))}
+.ccy-mark{position:absolute;inset:0 auto 0 0;width:calc(100% / var(--n));border-radius:calc(var(--r-pill) - var(--ccy-pad));
+  background:color-mix(in oklab,var(--accent) 20%,var(--glass));box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--accent) 75%,transparent);
+  transform:translateX(calc(var(--i) * 100%))}
+.ccy-slot:focus-visible{outline-offset:-3px}   /* the window clips its belt, so the ring goes inside the slot */
+.ccy-slot{position:relative;z-index:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;border:0;border-radius:calc(var(--r-pill) - var(--ccy-pad));
+  background:transparent;color:var(--ink);font:inherit;line-height:1.15;cursor:pointer;white-space:nowrap;transition:background-color var(--dur-2) var(--ease)}
+.ccy-sym{font-size:.86rem;font-weight:var(--w-semibold)}
+.ccy-code{color:var(--muted);font-size:.62rem;font-weight:var(--w-medium);letter-spacing:.06em}
+.ccy-slot[aria-checked="true"] .ccy-code{color:var(--ink)}
+/* room for the symbol and the code side by side, as a pill label ("€ EUR") */
+@container (min-width:340px){
+  .ccy-slot{flex-direction:row;gap:var(--sp-1)}
+  .ccy-sym{font-size:.88rem}
+  .ccy-code{font-size:.88rem;letter-spacing:0}
+}
+@media (hover:hover){.ccy-slot:hover:not([aria-checked="true"]){background:color-mix(in oklab,var(--accent) 14%,transparent)}}
+
+@media (prefers-reduced-motion:no-preference){
+  .ccy-belt{transition:transform var(--dur-2) var(--glide)}
+  .ccy-mark{transition:transform var(--dur-3) var(--spring)}
+}
+@media (prefers-reduced-motion:reduce){.ccy-belt,.ccy-mark,.ccy-slot,.ccy-arrow{transition:none}}

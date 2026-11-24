@@ -1,0 +1,41 @@
+/* Ask AI preview control. The width morph is driven from ExpandingSearch.tsx; this file is the resting look, the fades and the unfolding
+   results. The box is absolutely placed at the end of a fixed 44px slot, so opening it never shifts the layout. 100cqw is the width of
+   the nearest container (the digest header row), so the field never outgrows its row. Tokens only. Nothing runs at rest.
+   Reduced motion: no width travel and no unfold, opacity fades only. */
+.xs{--morph-dur:var(--dur-3);--morph-ease:var(--ease);--xs-size:44px;--xs-open-w:min(360px,100cqw);position:relative;flex:none;width:var(--xs-size);height:var(--xs-size)}
+.xs.is-open{z-index:var(--z-lifted)}
+.xs .xs-box{position:absolute;top:0;right:0;width:var(--xs-size);height:var(--xs-size);overflow:hidden;border-radius:var(--r-pill)}
+.xs.is-open .xs-box{width:var(--xs-open-w)}
+.xs .xs-box:has(.xs-input:focus-visible){outline:2.5px solid var(--ink);outline-offset:3px}
+
+.xs-trigger{position:absolute;left:0;top:0;z-index:3;display:grid;place-items:center;width:var(--xs-size);height:var(--xs-size);padding:0;border:0;border-radius:var(--r-pill);background:none;color:var(--ink);cursor:pointer}
+.xs-trigger:focus-visible{outline-offset:-4px}
+.xs-trigger svg{width:var(--ic-lg);height:var(--ic-lg);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.xs-input{position:absolute;left:var(--xs-size);top:0;z-index:3;width:calc(var(--xs-open-w) - var(--xs-size) - var(--sp-4));height:100%;padding:0;border:0;outline:none;background:none;color:var(--ink);font:inherit;font-size:1rem;opacity:0;transition:opacity var(--dur-1) linear}
+.xs-input::placeholder{color:var(--muted)}
+.xs.is-open .xs-input{opacity:1;transition:opacity var(--dur-2) var(--ease) var(--dur-1)}
+
+/* results unfold beneath the field: a 0fr to 1fr row, so the height is the content's own, up to the scroller's max-height */
+.xs-pop{position:absolute;top:calc(var(--xs-size) + var(--sp-2));right:0;width:var(--xs-open-w);display:grid;grid-template-rows:0fr;border-radius:var(--r-lg);background:var(--solid);
+  box-shadow:inset 0 0 0 var(--bw) var(--hair),var(--shadow-3);opacity:0;visibility:hidden;
+  transition:grid-template-rows var(--morph-dur) var(--morph-ease),opacity var(--dur-1) linear,visibility 0s linear var(--morph-dur)}
+.xs.is-open .xs-pop{grid-template-rows:1fr;opacity:1;visibility:visible;transition:grid-template-rows var(--morph-dur) var(--morph-ease),opacity var(--dur-1) linear,visibility 0s}
+.xs-pop-in{min-height:0;overflow:hidden;border-radius:inherit}
+.xs-scroll{position:relative;max-height:240px;overflow-y:auto;overscroll-behavior:contain;padding:var(--sp-2)}
+.xs-list{margin:0;padding:0;list-style:none}
+.xs-opt{position:relative;z-index:1;display:flex;align-items:center;min-height:44px;padding:var(--sp-2) var(--sp-3);border-radius:calc(var(--r-lg) - var(--sp-2));font-size:.95rem;overflow-wrap:anywhere;cursor:pointer}
+/* the highlight pill: one element that travels to the active option (position and height set from the script) */
+.xs-hl{position:absolute;left:var(--sp-2);right:var(--sp-2);top:0;height:var(--hl-h,0);transform:translateY(var(--hl-y,0));border-radius:calc(var(--r-lg) - var(--sp-2));pointer-events:none;
+  background:color-mix(in oklab,var(--accent) 18%,transparent);box-shadow:inset 0 0 0 var(--bw) color-mix(in oklab,var(--accent) 45%,transparent);opacity:0;
+  transition:transform var(--dur-2) var(--ease),height var(--dur-2) var(--ease),opacity var(--dur-1) linear}
+.xs-hl[data-on]{opacity:1}
+.xs-note{margin:0;padding:var(--sp-4);color:var(--muted);font-size:.9rem}
+.xs-answer{display:grid;justify-items:start;gap:var(--sp-2);padding:var(--sp-4)}
+.xs-answer p{margin:0;overflow-wrap:anywhere}
+.xs-answer .dash-badge{color:var(--accent)}
+
+@media (prefers-reduced-motion:reduce){
+  .xs .xs-input,.xs .xs-hl{transition:opacity var(--dur-1) linear!important}
+  .xs .xs-pop{transition:opacity var(--dur-1) linear,visibility 0s linear var(--dur-1)!important}
+  .xs.is-open .xs-pop{transition:opacity var(--dur-1) linear,visibility 0s!important}
+}

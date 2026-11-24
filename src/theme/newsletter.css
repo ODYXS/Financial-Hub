@@ -1,0 +1,75 @@
+/* ODYXS newsletter: tabs, digest feed cards, source status strip, earnings rows. Builds on dashboard.css (cards, radio pills, badges,
+   states). Tokens only. Phone first: >= 16px gutter from .dash, every grid child has min-width:0, rows stack under 600px, nothing scrolls
+   sideways at 360px. Hover only under (hover:hover). Nothing runs at rest; the shell's reduced-motion rule covers the rest. */
+
+.nl .nl-tabs{width:min(100%,var(--dock-max));justify-self:center}   /* Digest / Earnings: equal segments, centred under the header */
+.nl-panel{display:grid;min-width:0}
+.nl-panel[hidden]{display:none}
+.nl-notes{margin:0}
+.nl-hint{margin:0;font-size:.86rem}
+.nl-hint a{color:var(--ink)}
+.nl-controls{display:grid;gap:var(--sp-4)}
+.nl-controls>*{min-width:0}
+
+/* source status strip: one plain sentence per source; the dot repeats the state but the words carry it */
+.nl-sources{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-4);color:var(--muted);font-size:.82rem}
+.nl-src{display:inline-flex;align-items:center;gap:var(--sp-2);min-width:0;overflow-wrap:anywhere}
+.nl-src i{width:var(--sp-2);height:var(--sp-2);flex:none;border-radius:50%;background:var(--muted)}
+.nl-src.ok i{background:var(--gain)}
+.nl-src.error i{background:var(--loss)}
+
+/* digest feed */
+.nl-feed{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:var(--sp-4)}
+.nl-card{min-width:0;padding:var(--tile-pad);border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow);display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-2)}
+.nl-card.dash-skel{min-height:140px;align-items:stretch}
+.nl-card-top{display:flex;flex-wrap:wrap;gap:var(--sp-1)}
+.nl-ai{color:var(--accent)}
+.nl-title{margin:0;font-size:1.05rem;font-weight:var(--w-semibold);letter-spacing:-.01em;overflow-wrap:anywhere}
+.nl-card time,.nl-card>.dash-muted{font-size:.82rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.nl-summary{margin:0;font-size:.92rem;overflow-wrap:anywhere}
+.nl-link{display:inline-flex;align-items:center;gap:var(--sp-1);margin-top:auto;padding-top:var(--sp-1);color:var(--ink);font-size:.9rem;font-weight:var(--w-semibold);overflow-wrap:anywhere}
+.nl-link svg{width:var(--ic-sm);height:var(--ic-sm);flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (hover:hover){.nl-link:hover{color:var(--accent)}}
+
+/* earnings: a stacked card per event on phones, a three-column row from 600px */
+.nl-day{display:grid;gap:var(--sp-2)}
+.nl-day-h{margin:0;color:var(--muted);font-size:.78rem;font-weight:var(--w-medium);letter-spacing:.06em;text-transform:uppercase}
+.nl-erows{margin:0;padding:0;list-style:none;display:grid;gap:var(--sp-2)}
+.nl-erow{min-width:0;padding:var(--row-pad);border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow);display:grid;gap:var(--sp-1)}
+.nl-erow>*{min-width:0;overflow-wrap:anywhere}
+.nl-sym{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2)}
+.nl-yours{color:var(--accent)}
+.nl-eps{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--sp-2)}
+.nl-num{font-variant-numeric:tabular-nums;font-weight:var(--w-semibold)}
+.nl-hour{font-size:.9rem}
+@media (min-width:600px){
+  .nl-erows{gap:0}
+  .nl-erow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr);align-items:center;gap:var(--sp-4);padding:var(--sp-3) var(--sp-2);border-radius:0;background:none;box-shadow:none;border-top:var(--bw) solid var(--hair)}
+  .nl-hour{text-align:right}
+}
+
+/* digest header: title and Refresh on the left, the Ask AI control anchored to the end. Under 720px of header width the control takes its
+   own row (its slot is a fixed 44px, so opening it moves nothing and cannot cover the title) */
+.nl-head-wrap{container-type:inline-size}
+.nl-head{justify-content:flex-start}
+.nl-ask{margin-left:auto}
+@container (max-width:719px){.nl-ask{order:3;flex-basis:100%;width:100%}}
+
+/* Ask AI preview area: dashed outline = not real yet. Cards inside are concentric with it (outer radius minus its padding).
+   Row from 760px: three equal cards; the open one widens and its siblings give way smoothly. Below that: one column, only the height morphs. */
+.nl-demo{container-type:inline-size;display:grid;gap:var(--sp-3);padding:var(--sp-3);border:var(--bw) dashed var(--hair);border-radius:var(--r-in)}
+.nl-demo-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3)}
+.nl-demo-h{margin:0;font-size:1.05rem;font-weight:var(--w-semibold);letter-spacing:-.01em}   /* the same as .nl-title: a title inside a panel */
+.nl-demo-badge{color:var(--accent);box-shadow:inset 0 0 0 var(--bw) color-mix(in oklab,var(--accent) 55%,transparent)}
+.nl-demo-note{margin:0;font-size:.86rem}
+.nl-xc-row{--xc-r:var(--r-md);--xc-w:100%;--xc-ew:100%;display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-3)}
+@container (min-width:760px){
+  .nl-xc-row{flex-direction:row;--xc-w:calc((100% - 2 * var(--sp-3)) / 3);--xc-ew:max(52%,400px)}
+  .nl-xc-row>.xc:not(.is-open):not([data-moving]){flex-shrink:1}
+}
+.nl-xc-skel{display:grid;gap:var(--sp-2);margin-bottom:var(--sp-3)}
+.nl-xc-skel i{display:block;height:var(--sp-3);border-radius:var(--r-pill);background:color-mix(in oklab,var(--ink) 11%,transparent)}
+.nl-xc-skel i:nth-child(1){width:70%}
+.nl-xc-skel i:nth-child(2){width:95%}
+.nl-xc-skel i:nth-child(3){width:50%}
+.nl-xc-note{margin:0;font-size:.86rem}

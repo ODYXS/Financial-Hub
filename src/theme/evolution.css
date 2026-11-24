@@ -1,0 +1,15 @@
+/* Portfolio evolution card, the sparkline in the net worth stat and the sparklines on watchlist rows. Tokens only; nothing runs at rest
+   (the chart and sparklines draw in once on view and honour reduced motion themselves). */
+
+.evo-head{display:grid;gap:var(--sp-1);min-height:calc(var(--sp-6) * 2.5);align-content:start}
+.evo-head>.dash-bone{margin-block:var(--sp-1)}
+.evo-when{margin:0}
+.evo-value{margin:0;font-size:clamp(1.6rem,6vw,2.4rem);font-weight:var(--w-semibold);letter-spacing:-.02em;line-height:1.1;overflow-wrap:anywhere}
+.evo-change{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3);font-size:.95rem}
+@media (max-width:480px){.evo .lc-plot{height:220px}}   /* the chart is 260px tall on desktop, 220px on phones */
+
+/* net worth stat: the sparkline draws itself, so the stat's own wipe on the visual steps aside */
+.dash-vis>.dash-vis-spark{display:block;animation:none}
+
+/* watchlist row: a small decoration after the day change (the change itself is text) */
+.dash-watch-spark{flex:none;display:inline-flex;width:72px;height:24px}

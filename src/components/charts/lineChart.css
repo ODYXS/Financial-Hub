@@ -1,0 +1,51 @@
+/* LineChart: the plot is one slider, the SVG is drawn in real pixels by LineChart.tsx, the tooltip is a small glass card. Tokens only.
+   Nothing animates at rest: the pulse runs only while [data-loading]; hover effects only under (hover:hover); reduced motion switches every motion off. */
+.lc{--lc-h:220px;position:relative;margin:0;min-width:0;display:flex;flex-direction:column;gap:var(--sp-3);font-variant-numeric:tabular-nums}
+.lc[data-fill]{flex:1 1 auto;min-height:0}
+.lc-plot{position:relative;flex:none;min-width:0;height:var(--lc-h);border-radius:var(--r-xs);touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.lc-plot[role="slider"]{cursor:crosshair}
+.lc-plot:focus-visible{outline:var(--bw-strong) solid color-mix(in oklab,var(--ink) 75%,transparent);outline-offset:var(--sp-1)}
+.lc[data-fill] .lc-plot{flex:1 1 auto;height:auto;min-height:var(--lc-h)}
+.lc-svg{position:absolute;left:0;top:0;display:block;overflow:visible;pointer-events:none}   /* out of the flow: the plot's height comes from its parent, the SVG is drawn to it */
+.lc-grid{stroke:var(--hair);stroke-width:var(--bw)}
+.lc-tick{fill:var(--muted);font-size:.72rem;font-variant-numeric:tabular-nums}
+
+.lc-line{fill:none;stroke:var(--c);stroke-width:var(--bw-strong);stroke-linejoin:round;stroke-linecap:round}
+.lc-line[data-dashed]{stroke-dasharray:6 5}
+.lc-area{stroke:none}
+.lc-plot[data-phase="wait"] .lc-series{opacity:0}
+.lc[data-loading] .lc-series{opacity:.6;animation:lc-pulse 1.4s ease-in-out infinite}
+.lc-skel{fill:none;stroke:color-mix(in oklab,var(--muted) 45%,transparent);stroke-width:var(--bw-strong);stroke-linecap:round;animation:lc-pulse 1.4s ease-in-out infinite}
+@keyframes lc-pulse{0%,100%{opacity:.7}50%{opacity:.3}}
+
+/* the crosshair shows only while a point is active; the dots: the end dot at rest, one per series on the active point */
+.lc-cursor{stroke:color-mix(in oklab,var(--ink) 55%,transparent);stroke-width:var(--bw);opacity:0;transition:opacity var(--dur-1) var(--ease)}
+.lc-plot[data-active] .lc-cursor{opacity:1}
+.lc-dot{fill:var(--c);stroke:var(--room);stroke-width:var(--bw-strong);r:0;transition:r var(--dur-2) var(--spring)}
+.lc-plot[data-phase="done"] .lc-dot{r:4px;transition-delay:var(--dur-1)}
+.lc-plot[data-phase="done"][data-active] .lc-dot{r:5px;transition-delay:0s}
+
+.lc-tip{position:absolute;left:0;top:0;z-index:var(--z-low,1);width:max-content;max-width:calc(100% - var(--sp-2));padding:var(--sp-2) var(--sp-3);border-radius:var(--r-in);pointer-events:none;
+  display:grid;gap:var(--sp-1);font-size:.82rem;line-height:1.35;color:var(--ink);background:color-mix(in oklab,var(--solid) 86%,transparent);
+  -webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);box-shadow:inset 0 1px 0 var(--edge),0 0 0 var(--bw) var(--hair),var(--shadow-2);
+  opacity:0;transition:opacity var(--dur-1) var(--ease)}
+.lc-plot[data-active] .lc-tip{opacity:1}
+.lc-tip-h{font-weight:var(--w-semibold)}
+.lc-tip-row{display:flex;align-items:center;gap:var(--sp-2);white-space:nowrap}
+.lc-tip-row b{margin-left:auto;padding-left:var(--sp-3);font-weight:var(--w-semibold)}
+
+.lc-empty{position:absolute;inset:0;margin:0;display:grid;place-items:center;text-align:center;padding:0 var(--sp-4);color:var(--muted)}
+
+.lc-legend{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-3);font-size:.9rem}
+.lc-chip{display:inline-flex;align-items:center;gap:var(--sp-2);min-height:36px;padding:0 var(--sp-3);border:0;border-radius:var(--r-pill);background:transparent;color:var(--ink);font:inherit;cursor:pointer;
+  box-shadow:0 0 0 var(--bw) var(--hair);transition:background-color var(--dur-1) var(--ease),opacity var(--dur-1) var(--ease)}
+.lc-chip[aria-pressed="false"]{opacity:.6}
+.lc-chip[aria-pressed="false"] .lc-sw{opacity:.4}
+@media (hover:hover){.lc-chip:hover{background:var(--card)}}
+.lc-sw{flex:none;display:inline-block;width:var(--ic-sm);height:var(--bw-strong);border-radius:var(--r-pill);background:var(--c)}
+.lc-sw[data-dashed]{background:repeating-linear-gradient(90deg,var(--c) 0 4px,transparent 4px 7px)}
+
+@media (prefers-reduced-motion:reduce){
+  .lc *{animation:none!important;transition:none!important}
+  .lc[data-loading] .lc-series{opacity:.6}
+}

@@ -1,0 +1,78 @@
+// Client copies of the /api/quotes and /api/fx response shapes (server contract). Keep in sync with functions/.
+import type { CurrencyCode } from './currency';
+
+export type Quote = {
+  symbol: string;
+  price: number;
+  change: number;
+  changePct: number;
+  currency: string;
+  asOf: string; // ISO timestamp
+  source: string;
+};
+
+export type QuoteError = { symbol: string; reason: string };
+
+export type QuotesResponse = { quotes: Quote[]; errors: QuoteError[] };
+
+// rates are units of that currency per 1 base
+export type FxRates = { base: string; rates: Record<CurrencyCode, number>; asOf: string; source: string };
+
+// /api/recommendations: a rule-based screen of a curated list. Descriptive facts only, never advice.
+export type Volatility = 'low' | 'moderate' | 'high';
+
+export type RecommendationNews = { headline: string; url: string; source: string; datetime: string }; // datetime is ISO
+
+export type Recommendation = {
+  symbol: string;
+  name: string;
+  kind: 'ETF' | 'Stock';
+  region: 'US' | 'EU';
+  price: number | null;
+  currency: string;
+  beta: number | null;
+  volatility: Volatility | null;
+  annualisedVolPct: number | null;
+  week52Low: number | null;
+  week52High: number | null;
+  rangePosition: number | null; // 0 = at the 52-week low, 1 = at the high
+  rationale: string;
+  rules: string[];
+  news: RecommendationNews[];
+};
+
+export type RecommendationsResponse = { items: Recommendation[]; asOf: string; disclaimer: string };
+
+// /api/digest: headline cards from the configured sources. A source that is not configured comes back as 'skipped'.
+export type DigestSourceId = 'grok' | 'imf' | 'oecd' | 'x' | 'rss';
+
+export type DigestCard = {
+  id: string;
+  sourceId: DigestSourceId;
+  source: string; // display name
+  title: string;
+  summary: string;
+  url: string;
+  publishedAt: string; // ISO
+};
+
+export type DigestSource = { id: string; name: string; status: 'ok' | 'skipped' | 'error'; count: number };
+
+export type DigestResponse = { cards: DigestCard[]; sources: DigestSource[]; asOf: string };
+
+// /api/earnings: US-centric calendar. 'unconfigured' means the server has no market-data key yet.
+export type EarningsEvent = { symbol: string; date: string; epsEstimate: number | null; hour?: string }; // date is YYYY-MM-DD
+
+export type EarningsResponse = { status: 'ok' | 'unconfigured'; events: EarningsEvent[]; from: string; to: string; asOf: string };
+
+// /api/history: closes per symbol. t is the exchange's local date (YYYY-MM-DD), ascending; c is the close in `currency`.
+// Daily bars for 1m to 1y, weekly for 5y. A symbol that failed is in `errors`, not in `series`.
+export type HistoryRange = '1m' | '3m' | '6m' | '1y' | '5y';
+
+export type HistoryPoint = { t: string; c: number };
+
+export type HistorySeries = { symbol: string; currency: string; points: HistoryPoint[] };
+
+export type HistoryError = { symbol: string; reason: string };
+
+export type HistoryResponse = { series: HistorySeries[]; errors: HistoryError[]; range: HistoryRange; asOf: string };

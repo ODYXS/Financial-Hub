@@ -1,0 +1,24 @@
+/* Expandable card. Size motion is driven from ExpandableCard.tsx (real measured width and height, Web Animations); everything here is the
+   resting look and the fades. Tokens only. Nothing runs at rest. Reduced motion: the shell turns transitions off and the script skips
+   the morph, so every change lands on its end state at once. */
+.xc{--morph-dur:var(--dur-3);--morph-ease:var(--ease);--morph-lead:var(--dur-1);
+  position:relative;min-width:0;width:var(--xc-w,100%);overflow:hidden;border-radius:var(--xc-r,var(--r-in));background:var(--card);box-shadow:var(--card-shadow)}
+.xc.is-open{width:var(--xc-ew,var(--xc-w,100%))}
+.xc.is-open,.xc[data-moving]{flex-shrink:0} /* in a flex row the siblings give way, not the moving card */
+
+.xc-head{display:flex;align-items:center;gap:var(--sp-3);width:100%;min-height:64px;padding:var(--sp-3) var(--sp-4);border:0;border-radius:inherit;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background-color var(--dur-1) var(--ease)}
+.xc-head:focus-visible{outline-offset:-3px}
+@media (hover:hover){.xc-head:hover{background:color-mix(in oklab,var(--ink) 5%,transparent)}}
+.xc-text{flex:1;min-width:0;display:grid}
+.xc-title,.xc-desc{overflow:hidden;white-space:nowrap;text-overflow:ellipsis} /* one line each, so every collapsed card has the same height */
+.xc-title{font-weight:var(--w-semibold);letter-spacing:-.01em}
+.xc-desc{color:var(--muted);font-size:.82rem}
+.xc-arrow{flex:none;width:var(--ic-lg);height:var(--ic-lg);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+  transition:transform var(--morph-dur) var(--morph-ease)}
+.xc.is-open .xc-arrow{transform:rotate(180deg)}
+.xc:not(.is-open) .xc-arrow{transition-delay:var(--morph-lead)} /* on close the arrow waits with the box while the details fade out */
+
+/* collapsed: no height, not painted (kept in layout so the fade can run from a real element), until a morph is under way */
+.xc:not(.is-open):not([data-moving]) .xc-panel{height:0;overflow:hidden;visibility:hidden}
+.xc-body{padding:0 var(--sp-4) var(--sp-4);overflow-wrap:anywhere;opacity:0;transition:opacity var(--dur-1) linear}
+.xc.is-open .xc-body{opacity:1;transition:opacity var(--dur-2) var(--ease) calc(var(--morph-dur) * .35)} /* in after the box has made room */

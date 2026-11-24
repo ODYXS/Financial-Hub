@@ -1,0 +1,58 @@
+/* Hybrid button system on the kit .pill. Variants: secondary (kit plain pill), primary (Momentum .cta), ghost (Revision Hub flat pill);
+   size compact (Momentum top bar item). Hover effects only under (hover:hover); a disabled pill never lifts (look: theme/site.css).
+   The kit's own hover is ungated, so it is undone here and put back for real hover devices only.
+   One-off px: the 6px / 7px vertical padding of ghost and compact pills sits between --sp-1 and --sp-2 (no token); their min-height sets the real height. */
+
+/* rest look, and the values the hover reset returns to (--pill-bg, --pill-sh) */
+html.rh :is(a,button).pill{--pill-sh:0 0 0 0 transparent;--pill-bg:var(--glass);background-color:var(--pill-bg);box-shadow:var(--pill-sh)}
+html.rh :is(a,button).pill.lg{--pill-sh:inset 0 var(--bw) 0 var(--edge),inset 0 -1px 1px color-mix(in oklab,var(--edge) 35%,transparent),
+  inset 0 0 14px -5px color-mix(in oklab,var(--edge) 50%,transparent),var(--shadow-2)}
+html.rh :is(a,button).pill:not(.irid)::after{display:none}   /* no turning rim on hover: only .irid has a rainbow rim */
+/* the rainbow rim shows still and turns only under a hover or focus (nothing runs at rest) */
+html.rh .irid::before,html.rh .irid::after{animation:none}
+html.rh :is(a,button).pill:hover{transform:none;background-position:115% 0;background-color:var(--pill-bg);box-shadow:var(--pill-sh)}
+html.rh :is(a,button).pill:hover::before{opacity:.75;filter:none}
+html.rh .irid:hover::before{opacity:.95}
+html.rh .irid:hover::after{opacity:.3}
+
+/* a dock pads --dock-pad round its items (the kit's 5px, as a token the pager and the radio docks share) */
+html.rh .dock{padding:var(--dock-pad)}
+
+/* secondary: the kit plain .pill.lg (46px, padding 10px 22px, weight 600, .96rem) needs no extra rule */
+
+/* primary: accent 20% tint over the glass, 1.5px accent ring */
+html.rh :is(a,button).pill.pill-primary{--pill-bg:color-mix(in oklab,var(--accent) 20%,var(--glass));
+  --pill-sh:inset 0 0 0 1.5px color-mix(in oklab,var(--accent) 75%,transparent),var(--shadow-1)}
+
+/* ghost: flat, transparent, the kit sheen sweeps across on hover */
+html.rh :is(a,button).pill-ghost{--pill-bg:transparent;--pill-gx:14px;min-height:0;padding:7px var(--pill-gx);font-size:.88rem}
+
+/* a ghost button under left-aligned text: its text lines up with the content edge (negative margin = its side padding) */
+html.rh :is(a,button).pill-flush{margin-inline-start:calc(var(--pill-gx) * -1)}
+
+/* compact: a top bar item */
+html.rh :is(a,button).pill-compact{min-height:38px;padding:6px var(--pill-gx,14px);font-size:.9rem;font-weight:var(--w-medium)}
+@media (max-width:899px){html.rh :is(a,button).pill-compact{min-height:40px}}
+
+/* current page: inset accent ring at 75% */
+html.rh :is(a,button).pill[aria-current="page"]{--pill-sh:inset 0 0 0 1.5px color-mix(in oklab,var(--accent) 75%,transparent)}
+
+@media (hover:hover){
+  html.rh :is(a,button).pill:hover:not(:is(:disabled,[aria-disabled="true"])){transform:translateY(-2px) scale(1.03);background-position:-15% 0;
+    background-color:var(--glass-hi);
+    box-shadow:var(--pill-sh),0 14px 34px -16px rgba(0,0,0,.5),0 8px 26px -10px color-mix(in oklab,var(--accent) 60%,transparent)}
+  html.rh :is(a,button).pill:hover:not(:is(:disabled,[aria-disabled="true"]))::before{opacity:1;filter:saturate(1.7) brightness(1.15)}
+  html.rh :is(a,button).pill-primary:hover:not(:is(:disabled,[aria-disabled="true"])){background-color:color-mix(in oklab,var(--accent) 32%,var(--glass))}
+  html.rh :is(a,button).pill-ghost:hover:not(:is(:disabled,[aria-disabled="true"])){background-color:color-mix(in oklab,var(--accent) 22%,transparent)}
+  html.rh .irid:hover:not(:is(:disabled,[aria-disabled="true"]))::before,html.rh .irid:hover:not(:is(:disabled,[aria-disabled="true"]))::after{animation:rh-spin 9s linear infinite}
+  html.rh .irid:hover:not(:is(:disabled,[aria-disabled="true"]))::after{animation-direction:reverse}
+}
+
+/* press: .97, and .98 on touch where the hover never sticks */
+html.rh :is(a,button).pill:active:not(:is(:disabled,[aria-disabled="true"])){transform:translateY(0) scale(.97);transition-duration:var(--dur-1)}
+@media (hover:none){
+  html.rh :is(a,button).pill:active:not(:is(:disabled,[aria-disabled="true"])){transform:scale(.98)}
+  html.rh :is(a,button).pill{-webkit-tap-highlight-color:transparent}
+}
+
+@media (prefers-reduced-motion:reduce){html.rh :is(a,button).pill,html.rh .irid::before,html.rh .irid::after{animation:none!important;transition:none!important}}

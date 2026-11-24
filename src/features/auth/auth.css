@@ -1,0 +1,82 @@
+/* Sign-in block and one-time-code input. Tokens only. Motion runs on a step change, a typed digit, a paste, a wrong code and while a request loads,
+   never at rest, and all of it is off or reduced to a fade under prefers-reduced-motion. */
+
+/* the card: a centred column; inside a Dialog (.bare) it has no chrome of its own */
+html.rh .auth-card{position:relative;width:min(440px,100%);margin-inline:auto;align-items:stretch;gap:0}
+html.rh .auth-card.bare{width:100%;padding:0;background:none;box-shadow:none;border-radius:0}
+@media (max-width:379px){html.rh .auth-card:not(.bare){padding:var(--sp-5) var(--sp-3)}}
+
+/* height morph: the host pads --sp-2 and pulls it back, so focus rings and the nudge are not clipped while it animates */
+.auth-morph{box-sizing:content-box;padding:var(--sp-2);margin:calc(var(--sp-2) * -1)}   /* content-box: the animated height is the content's */
+.auth-step{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0}
+.auth-step[data-dir="fwd"]{animation:auth-in-fwd var(--dur-2) var(--ease) backwards}
+.auth-step[data-dir="back"]{animation:auth-in-back var(--dur-2) var(--ease) backwards}
+@keyframes auth-in-fwd{from{opacity:0;transform:translateX(var(--sp-5));filter:blur(4px)}}
+@keyframes auth-in-back{from{opacity:0;transform:translateX(calc(var(--sp-5) * -1));filter:blur(4px)}}
+/* reduced motion: theme/shell.css turns every CSS animation and transition off, so the step fade is played from LoginBlock with the Web Animations API */
+
+.auth-head{display:flex;flex-direction:column;gap:var(--sp-2);text-align:center}
+.auth-title{margin:0;font-family:var(--f-display);font-size:var(--fs-h2);font-weight:var(--w-semibold);letter-spacing:-.02em;line-height:1.2;text-wrap:balance}
+.auth-copy{margin:0;color:var(--muted);font-size:.93rem;line-height:1.5}
+.auth-addr{display:block;color:var(--ink);font-weight:var(--w-semibold);overflow-wrap:anywhere}
+.auth-form{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0}
+html.rh .auth-wide{width:100%}
+.auth-g{flex:none}   /* size comes from the kit's pill svg rule */
+.auth-or{display:flex;align-items:center;gap:var(--sp-3);margin:0;color:var(--muted);font-size:.86rem}
+.auth-or::before,.auth-or::after{content:"";flex:1;height:var(--bw);background:var(--hair)}
+.auth-links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--sp-1) var(--sp-2)}
+.auth-err{margin:0;color:var(--loss);font-size:.86rem;font-weight:var(--w-semibold);text-align:center;overflow-wrap:anywhere}
+.auth-note{margin:0;color:var(--muted);font-size:.9rem;text-align:center}
+.auth-done{align-items:center;padding-block:var(--sp-3)}
+.auth-check{width:var(--ic-lg);height:var(--ic-lg);padding:var(--sp-3);border-radius:var(--r-pill);box-sizing:content-box;fill:none;stroke:var(--gain);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;background:var(--gain-bg)}
+.auth-check path{stroke-dasharray:24;animation:auth-draw var(--dur-3) var(--ease) backwards}
+@keyframes auth-draw{from{stroke-dashoffset:24}}
+
+/* email field (same look as the dashboard fields) */
+.auth-field{display:flex;flex-direction:column;gap:var(--sp-2);min-width:0}
+.auth-field>label{padding-left:var(--sp-3);color:color-mix(in oklab,var(--ink) 84%,transparent);font-size:.86rem;font-weight:var(--w-semibold)}
+.auth-field input{width:100%;min-width:0;height:var(--field-h);padding:0 var(--sp-4);border:0;border-radius:var(--r-pill);font:inherit;font-size:16px;color:var(--ink);
+  background:color-mix(in oklab,var(--room) 42%,transparent);
+  box-shadow:inset 0 var(--bw) 0 color-mix(in oklab,var(--edge) 60%,transparent),inset 0 0 0 var(--bw) var(--hair);
+  transition:background-color var(--dur-2) var(--ease),box-shadow var(--dur-2) var(--ease)}
+.auth-field input::placeholder{color:var(--muted)}
+.auth-field input:focus-visible{outline:none;box-shadow:inset 0 0 0 var(--bw-strong) var(--accent)}
+.auth-field input:disabled{opacity:.5;cursor:not-allowed}
+@media (hover:hover){.auth-field input:hover:not(:disabled){background-color:color-mix(in oklab,var(--room) 30%,transparent)}}
+.auth-field input[aria-invalid="true"]{background-color:var(--loss-bg);box-shadow:inset 0 0 0 var(--bw-strong) var(--loss)}
+
+/* loading spinner (a request is in flight); under reduced motion it stays a still arc */
+.auth-spin{width:1em;height:1em;flex:none;box-sizing:border-box;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:auth-spin var(--dur-4) linear infinite}
+@keyframes auth-spin{to{transform:rotate(1turn)}}
+
+/* one-time code: six slots, one ring that glides between them (position set in OtpInput as --rx / --rw) */
+.otp{display:flex;flex-direction:column;gap:var(--sp-2);min-width:0}
+.otp-label{padding-left:var(--sp-3);color:color-mix(in oklab,var(--ink) 84%,transparent);font-size:.86rem;font-weight:var(--w-semibold)}
+.otp-desc{margin:0;padding-left:var(--sp-3);color:var(--muted);font-size:.86rem}
+.otp-row{position:relative;display:flex;justify-content:center;gap:var(--sp-2);min-width:0}
+.otp-slot{position:relative;flex:0 1 42px;min-width:0;height:var(--field-h)}   /* 42px: the slot width of the reference block */
+.otp-slot input{width:100%;height:100%;padding:0;border:0;border-radius:var(--r-pill);text-align:center;font:inherit;font-size:16px;
+  color:transparent;caret-color:transparent;   /* the digit is drawn by .otp-ch so it can rise in; the ring marks focus */
+  background:color-mix(in oklab,var(--room) 42%,transparent);
+  box-shadow:inset 0 var(--bw) 0 color-mix(in oklab,var(--edge) 60%,transparent),inset 0 0 0 var(--bw) var(--hair);
+  transition:background-color var(--dur-2) var(--ease)}
+.otp-slot input:focus-visible{outline:var(--bw-strong) solid transparent}   /* shows in forced-colours mode only */
+.otp-slot input:disabled{opacity:.5;cursor:not-allowed}
+@media (hover:hover){.otp-slot input:hover:not(:disabled){background-color:color-mix(in oklab,var(--room) 30%,transparent)}}
+.otp-slot input[aria-invalid="true"]{background-color:var(--loss-bg);box-shadow:inset 0 0 0 var(--bw-strong) var(--loss)}
+.otp-ch{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-size:1.3rem;font-weight:var(--w-semibold);font-variant-numeric:tabular-nums;color:var(--ink);
+  animation:otp-rise var(--dur-2) var(--spring) backwards;animation-delay:calc(var(--i, 0) * var(--dur-1) * .25)}
+@keyframes otp-rise{from{opacity:0;transform:translateY(40%);filter:blur(4px)}}
+.otp-ring{position:absolute;top:0;left:0;width:var(--rw,0);height:var(--field-h);border-radius:var(--r-pill);pointer-events:none;opacity:0;transform:translateX(var(--rx,0));
+  box-shadow:0 0 0 var(--bw-strong) var(--accent),0 0 0 var(--sp-1) color-mix(in oklab,var(--accent) 25%,transparent);
+  transition:transform var(--dur-2) var(--spring),opacity var(--dur-1) var(--ease)}
+.otp-ring[data-on]{opacity:1}
+@media (max-width:359px){
+  .otp-row{gap:var(--sp-1)}
+  .otp-slot{height:44px}
+  .otp-ring{height:44px}
+}
+
+/* /dev/login state switcher */
+.auth-dev{display:flex;flex-direction:column;align-items:center;gap:var(--sp-5)}
+.auth-dev-bar{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--sp-2)}

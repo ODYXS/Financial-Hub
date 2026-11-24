@@ -1,0 +1,51 @@
+/* ODYXS savings calculator: two columns from 900px, one on phones. Builds on dashboard.css (.dash page grid, tiles, fields, table).
+   Tokens only. Every grid child has min-width:0; nothing scrolls sideways at 360px. Hover only under (hover:hover). Nothing animates at rest. */
+
+.sv .sv-note{text-align:center}
+.sv-cols{display:grid;gap:var(--sp-5);align-items:stretch}   /* both cards end at the same height */
+.sv-cols>*{min-width:0}
+@media (min-width:900px){.sv-cols{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+
+/* inputs: the card fills its cell and the field groups spread over the extra height */
+.sv-cols>.glass-card:not(.sv-results) .sv-form{flex:1 1 auto;justify-content:space-between}
+.sv .sv-form{gap:var(--sp-4);container-type:inline-size}   /* one gap between every field group */
+.sv .dash-form-row{grid-template-columns:minmax(0,1fr);align-items:start}
+@container (min-width:360px){.sv .dash-form-row{grid-template-columns:repeat(2,minmax(0,1fr))}}   /* two equal inputs once both one-line labels fit; else stacked */
+@container (max-width:439px){.sv .dash-form-row:has(.dash-lab-row){grid-template-columns:minmax(0,1fr)}}   /* a hint button after a label needs about 440px for two columns */
+.sv-hint{margin:0;padding-left:var(--sp-3)}
+.sv-help{margin:0}
+
+/* results: one card (same radius as the inputs card) holding the heading, three tiles and the chart panel, which takes the spare height */
+.sv-results{min-width:0;container:svr / inline-size}
+.sv-results>*{min-width:0}
+.sv-results .dash-sec-head{margin:0}
+.sv-sub{margin:0}
+/* result tiles: one column on phones, then the final value on top over two. The figure fits its tile whatever its size: SavingsPage sets --chars
+   (the longest figure, in characters) and the tile is a size container, so the font is the tile's width over that count (a figure is about .52em a character, plus its arrow),
+   at most 1.3rem. The chart readout above the plot picks its column width from the same count. A nine-figure projection gets smaller type instead of overflowing. */
+.sv-results .dash-tiles{grid-template-columns:minmax(0,1fr)}
+.sv-results .dash-tile{container-type:inline-size}
+.sv-results .dash-big{font-size:clamp(.7rem,calc(100cqi / (var(--chars,12) * .55 + 1.5)),1.3rem);overflow-wrap:normal}
+@container svr (min-width:560px){
+  .sv-results .dash-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+  /* two label lines reserved, so the three figures sit on one line whatever the label length */
+  .sv-results .dash-tile dt{line-height:1.25;min-height:2.5em}
+}
+/* the chart panel: a panel in the card, concentric with it, and it grows with the card */
+.sv-panel{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:var(--sp-3);padding:var(--tile-pad);border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow)}
+.sv-results[data-paused] :is(.dash-tile dd,.sv-readout dd,.sv-sub){color:var(--muted)}
+.sv-results[data-paused] .dash-signed{color:var(--muted)}
+
+/* chart: readout above, then the LineChart (components/charts), which fills the rest of the panel */
+.sv-chart{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:var(--sp-3)}
+.sv-readout{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2) var(--sp-4)}
+@container svr (min-width:520px){.sv-readout{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.sv-readout>div{min-width:0}
+.sv-readout dt{color:var(--muted);font-size:.78rem}
+.sv-readout dd{margin:0;font-weight:var(--w-semibold);overflow-wrap:anywhere}
+/* year cards (phones); the dashboard table shows from 700px */
+.sv .sv-ycard{min-width:0;padding:var(--row-pad);border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow);display:grid;gap:var(--sp-2)}
+.sv .sv-ycard dl{margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-1)}
+.sv .sv-ycard dl>div{display:flex;justify-content:space-between;gap:var(--sp-3)}
+.sv .sv-ycard dt{color:var(--muted);font-size:.86rem}
+.sv .sv-ycard dd{margin:0;text-align:right;overflow-wrap:anywhere}

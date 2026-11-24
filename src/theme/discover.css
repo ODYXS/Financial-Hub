@@ -1,0 +1,57 @@
+/* ODYXS Discover page (/): hero, three entry cards, a row of facts, and the identity block. Tokens only. Phone first: >= 16px gutter,
+   every grid child has min-width:0, nothing scrolls sideways at 360px. Hover only under (hover:hover) and only the shared pills have one.
+   Nothing runs at rest; the shell's reduced-motion rule covers the rest. */
+
+.dc{width:var(--page-w);margin-inline:auto;padding-bottom:var(--sp-6);display:grid;gap:var(--sp-5)}
+.dc>*{min-width:0}
+/* two equal buttons, centred as a pair; full width each and stacked on phones */
+.dc-actions{display:grid;grid-template-columns:minmax(0,1fr);justify-content:center;gap:var(--sp-3);width:100%}
+.dc-actions .pill{width:100%}
+@media (min-width:600px){.dc-actions{grid-template-columns:repeat(2,minmax(0,16rem))}}
+
+/* overview: three glass cards, then the facts. Cards and facts share one column template, so each fact sits under its card. */
+.dc-overview{--cols:minmax(0,1fr);display:grid;gap:var(--sp-5)}
+@media (min-width:900px){.dc-overview{--cols:repeat(3,minmax(0,1fr))}}
+.dc-h{margin:0;text-align:center;font-size:var(--fs-h2);font-weight:var(--w-semibold);letter-spacing:-.02em}
+.dc-grid,.dc-facts{display:grid;grid-template-columns:var(--cols);gap:var(--sp-5)}   /* cards side by side: the same gap as between stacked sections */
+.dc-grid{grid-auto-rows:1fr}   /* equal card heights, stacked or in a row */
+.dc-grid>*,.dc-facts>*{min-width:0}
+.dc .dc-card{width:100%;align-items:center;gap:var(--sp-4);padding:var(--card-pad);text-align:center}
+.dc-ico{display:inline-grid;place-items:center;padding:var(--sp-3);border-radius:50%;background:var(--card);box-shadow:0 0 0 var(--bw) var(--hair)}
+.dc-ico svg{width:var(--ic-lg);height:var(--ic-lg);fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.dc-card h3{margin:0;font-size:var(--fs-h3);font-weight:var(--w-semibold);letter-spacing:-.02em}
+.dc-card p{margin:0;color:var(--muted);line-height:1.55}
+/* the arrow button is the card's stretched link: its ::after covers the whole card, so the card is the click target (no transform on the link,
+   or the cover would shrink to it). The card shows the focus ring and, under a real hover, lifts while the arrow nudges. */
+.dc-go{display:grid;place-items:center;width:44px;height:44px;margin-top:auto;border-radius:var(--r-pill);color:var(--ink);background:var(--glass);
+  box-shadow:inset 0 var(--bw) 0 var(--edge),var(--shadow-1);text-decoration:none}
+.dc-go::after{content:"";position:absolute;inset:0;border-radius:var(--r-xl)}
+.dc-go:focus-visible{outline:none}
+.dc-card:has(.dc-go:focus-visible){outline:2px solid var(--accent);outline-offset:3px}
+.dc-go svg{width:var(--ic-lg);height:var(--ic-lg);fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;
+  transition:transform var(--dur-2) var(--ease)}
+.dc-card{position:relative;transition:transform var(--dur-2) var(--ease)}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+  .dc-card:hover{transform:translateY(-2px)}
+  .dc-card:hover .dc-go svg{transform:translateY(-4px)}
+}
+.dc-facts{margin:0;padding:0;list-style:none}
+.dc-facts li{display:flex;align-items:center;justify-content:center;padding:var(--row-pad);border-radius:var(--r-lg);background:var(--card);box-shadow:var(--card-shadow);
+  font-size:.9rem;font-weight:var(--w-medium);text-align:center;overflow-wrap:anywhere}
+
+/* identity block: portrait on top (phones, 16:10) or on the left (700px and up, square), never collapsed, the full page column.
+   The photo is black and white by filter, so a new colour file stays black and white. Its corner radius is the card's minus the card padding
+   (concentric). */
+.dc .dc-who{width:100%;grid-template-columns:minmax(0,1fr);display:grid;gap:var(--sp-2);align-items:center;padding:var(--sp-2);text-align:left}
+.dc-who>*{min-width:0}
+.dc-photo{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;object-position:40% 20%;border-radius:calc(var(--r-xl) - var(--sp-2));filter:grayscale(1)}
+.dc-who-text{display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3) var(--sp-3)}
+.dc-name{margin:0;font-size:clamp(1.4rem,5vw,1.9rem);line-height:1.1;font-weight:var(--w-bold);letter-spacing:-.03em;overflow-wrap:anywhere}
+.dc-role{margin:0;color:var(--muted);font-weight:var(--w-medium)}
+.dc-bio{margin:0;max-width:60ch;line-height:1.6;font-size:.95rem;overflow-wrap:anywhere}
+.dc-links{margin:var(--sp-2) 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:var(--sp-3)}
+@media (min-width:700px){
+  .dc .dc-who{grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:var(--sp-4)}
+  .dc-photo{aspect-ratio:1/1;object-position:35% 20%}
+  .dc-who-text{padding:var(--sp-3) var(--sp-4) var(--sp-3) 0}
+}

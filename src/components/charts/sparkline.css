@@ -1,0 +1,21 @@
+/* Sparkline: a compact line, no axes. Tone sets --c from tokens (see Sparkline.tsx). Nothing animates at rest; reduced motion switches the draw-in off. */
+.sk{margin:0;min-width:0;max-width:100%;display:grid;gap:var(--sp-2);font-variant-numeric:tabular-nums}
+.sk-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--sp-1) var(--sp-2);min-width:0}
+.sk-value{font-weight:var(--w-semibold);font-size:1.1rem;overflow-wrap:anywhere}
+.sk-change{font-size:.82rem;font-weight:var(--w-semibold);color:var(--muted)}
+.sk-change[data-sign="up"]{color:var(--gain)}
+.sk-change[data-sign="down"]{color:var(--loss)}
+.sk-when{font-size:.82rem;color:var(--muted)}
+.sk-plot{position:relative;min-width:0;max-width:100%;border-radius:var(--r-xs);touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.sk-plot[role="slider"]{cursor:crosshair}
+.sk-plot:focus-visible{outline:var(--bw-strong) solid color-mix(in oklab,var(--ink) 75%,transparent);outline-offset:var(--sp-1)}
+.sk-svg{display:block;max-width:100%;overflow:visible}
+.sk-plot[data-phase="wait"] .sk-art{opacity:0}
+.sk-line{fill:none;stroke:var(--c);stroke-width:var(--bw-strong);stroke-linejoin:round;stroke-linecap:round}
+.sk-ghost{fill:none;stroke:var(--c);stroke-width:var(--bw-strong);stroke-linejoin:round;stroke-linecap:round;opacity:0;transition:opacity var(--dur-1) var(--ease)}
+.sk-plot[data-scrub] .sk-ghost{opacity:.3}   /* the points after the cursor dim */
+.sk-area{stroke:none}
+.sk-dot{fill:var(--c);stroke:var(--room);stroke-width:var(--bw-strong);r:0;transition:r var(--dur-2) var(--spring)}
+.sk-plot[data-phase="done"] .sk-dot{r:4px;transition-delay:var(--dur-1)}
+.sk-plot[data-phase="done"][data-scrub] .sk-dot{r:5px;transition-delay:0s}
+@media (prefers-reduced-motion:reduce){.sk *{animation:none!important;transition:none!important}}

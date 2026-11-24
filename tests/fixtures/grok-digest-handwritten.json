@@ -1,0 +1,14 @@
+{
+  "_note": "HAND-WRITTEN fixture, not real bot output: the Grok News Advisor format is not known yet. It exercises the tolerant field names.",
+  "items": [
+    { "title": "Fed holds rates steady", "summary": "Policy makers kept the range unchanged &amp; signalled patience.", "url": "https://example.com/fed-holds", "publishedAt": "2026-11-20T18:00:00Z" },
+    { "headline": "Oil slips on supply data", "text": "<p>Crude fell <b>2%</b> after stockpiles rose.</p><script>alert(1)</script>", "link": "https://example.com/oil-slips", "date": "Fri, 20 Nov 2026 12:00:00 GMT" },
+    { "title": "Chip stocks rally", "body": "Semiconductor names led the index higher.", "url": "http://example.com/chips", "timestamp": 1795000000 },
+    { "title": "No link here", "summary": "dropped", "publishedAt": "2026-11-20T10:00:00Z" },
+    { "title": "Bad link scheme", "summary": "dropped", "url": "javascript:alert(1)", "publishedAt": "2026-11-20T10:00:00Z" },
+    { "title": "Bad date", "summary": "dropped", "url": "https://example.com/bad-date", "publishedAt": "not a date" },
+    "just a string",
+    null,
+    { "summary": "no title", "url": "https://example.com/no-title", "publishedAt": "2026-11-20T10:00:00Z" }
+  ]
+}

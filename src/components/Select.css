@@ -1,0 +1,40 @@
+/* Select: a 48px field-like button and a popup that grows out of it. The popup box spans button zone + gap + list; its glass body (.sel-body.lg)
+   is animated from script (top, height, radius) and rests, once open, under the list only. The list is always at its final place; only its
+   options fade in. Radii are concentric: option = list radius minus the list padding. Hover only under (hover:hover); motion is script-driven
+   and skipped under prefers-reduced-motion. */
+
+.sel{--sel-h:var(--field-h);display:flex;flex-direction:column;gap:var(--sp-2);min-width:0}
+.sel-lab{padding-left:var(--sp-3);color:color-mix(in oklab,var(--ink) 84%,transparent);font-size:.86rem;font-weight:var(--w-semibold)}
+.sel-anchor{position:relative}
+.sel-anchor[data-open]{z-index:var(--z-lifted)}
+
+.sel-btn{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);width:100%;height:var(--sel-h);padding:0 var(--sp-4);
+  border:0;border-radius:var(--r-pill);font:inherit;font-size:16px;text-align:left;color:var(--ink);cursor:pointer;
+  background:color-mix(in oklab,var(--room) 42%,transparent);
+  box-shadow:inset 0 var(--bw) 0 color-mix(in oklab,var(--edge) 60%,transparent),inset 0 0 0 var(--bw) var(--hair);
+  transition:background-color var(--dur-2) var(--ease),box-shadow var(--dur-2) var(--ease)}
+.sel-btn[aria-expanded="true"]{box-shadow:inset 0 var(--bw) 0 color-mix(in oklab,var(--edge) 60%,transparent),inset 0 0 0 var(--bw-strong) color-mix(in oklab,var(--accent) 70%,transparent)}
+@media (hover:hover){.sel-btn:hover{background-color:color-mix(in oklab,var(--room) 30%,transparent)}}
+.sel-val{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sel-ph{color:var(--muted)}
+.sel-chev,.sel-tick{flex:none;width:var(--ic-md);height:var(--ic-md);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sel-chev{transition:transform var(--dur-2) var(--soft-spring)}
+.sel-btn[aria-expanded="true"] .sel-chev{transform:rotate(180deg)}
+
+/* box = button zone (padding) + gap + list. Down: the zone is on top. Up: the zone is underneath and the box hangs from the anchor's bottom. */
+.sel-pop{position:absolute;inset-inline:0;top:0;display:flex;flex-direction:column;padding-top:calc(var(--sel-h) + var(--sp-2));pointer-events:none}
+.sel-pop.up{top:auto;bottom:0;padding-top:0;padding-bottom:calc(var(--sel-h) + var(--sp-2))}
+.sel-body{position:absolute;inset-inline:0;top:calc(var(--sel-h) + var(--sp-2));bottom:0;border-radius:var(--r-lg);background-color:var(--solid);pointer-events:none}   /* fully opaque: the fields behind must not read through the options */
+.sel-pop.up .sel-body{top:0;bottom:calc(var(--sel-h) + var(--sp-2))}
+.sel-list{position:relative;z-index:1;margin:0;padding:var(--sp-2);list-style:none;max-height:min(18rem,50vh);overflow-y:auto;overscroll-behavior:contain;border-radius:var(--r-lg)}
+.sel-body.lg{box-shadow:inset 0 var(--bw) 0 var(--edge),inset 0 0 0 var(--bw) var(--hair),var(--shadow-3)}   /* a panel under the field: shadow-3 */
+.sel-pop[data-open="true"] .sel-list{pointer-events:auto}
+
+.sel-opt{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);min-height:40px;padding:0 var(--sp-3);border-radius:calc(var(--r-lg) - var(--sp-2));
+  color:var(--ink);font-size:.95rem;cursor:pointer;user-select:none;transition:background-color var(--dur-1) var(--ease)}
+.sel-opt[data-active]{background:color-mix(in oklab,var(--accent) 18%,transparent)}
+.sel-opt[aria-selected="true"]{font-weight:var(--w-semibold)}
+.sel-opt[aria-selected="true"] .sel-tick{color:var(--accent)}
+.sel-opt[aria-disabled="true"]{cursor:not-allowed}
+
+@media (prefers-reduced-motion:reduce){.sel-btn,.sel-chev,.sel-opt{transition:none}}

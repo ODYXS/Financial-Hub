@@ -1,0 +1,9 @@
+# Cloudflare Pages config for ODYXS.
+name = "financial-hub"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-24"
+
+# TODO: create the namespace (`wrangler kv namespace create MARKET_CACHE`) and paste its id.
+# [[kv_namespaces]]
+# binding = "MARKET_CACHE"
+# id = ""

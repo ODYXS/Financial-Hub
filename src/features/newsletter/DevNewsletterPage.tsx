@@ -1,0 +1,87 @@
+// Dev-only /dev/newsletter: the real views over hand-written FAKE data, with a state switcher (ready, loading, error, empty, unconfigured),
+// so the page can be inspected without the API. Tree-shaken from production; the marker below is what the build check greps for.
+import { useState } from 'react';
+import type { DigestResponse, EarningsEvent, EarningsResponse } from '../../lib/apiTypes';
+import { localToday } from '../dashboard/dashboardMath';
+import { RadioGroup } from '../dashboard/RadioGroup';
+import { DigestView } from './DigestView';
+import { EarningsView } from './EarningsView';
+import type { EarningsWindow } from './newsletterMath';
+import { NewsletterView } from './NewsletterView';
+import type { EarningsScope } from './useEarnings';
+
+const FAKE = 'fh-dev-fake-newsletter';
+
+type DevState = 'ready' | 'loading' | 'error' | 'empty' | 'unconfigured';
+const STATES = [
+  { value: 'ready', label: 'ready' },
+  { value: 'loading', label: 'loading' },
+  { value: 'error', label: 'error' },
+  { value: 'empty', label: 'empty' },
+  { value: 'unconfigured', label: 'unconfigured' },
+] as const;
+
+const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+const day = (n: number) => localToday(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() + n));
+
+const card = (n: number, sourceId: DigestResponse['cards'][number]['sourceId'], source: string, title: string, summary: string, hours: number, url = 'https://example.com/story') => ({
+  id: `${FAKE}-${n}`, sourceId, source, title, summary, url, publishedAt: ago(hours),
+});
+
+// built inside a function (not at module level) so the bundler can drop this whole file from production
+const makeDigest = (): DigestResponse => ({
+  asOf: ago(0),
+  sources: [
+    { id: 'grok', name: 'Grok News Advisor', status: 'ok', count: 2 },
+    { id: 'imf', name: 'IMF', status: 'ok', count: 1 },
+    { id: 'oecd', name: 'OECD', status: 'ok', count: 1 },
+    { id: 'x', name: 'X', status: 'skipped', count: 0 },
+    { id: 'rss', name: 'Market RSS', status: 'error', count: 0 },
+  ],
+  cards: [
+    card(1, 'grok', 'Grok News Advisor', 'Chipmakers lead a broad rally as rate-cut hopes build', 'Semiconductor shares gained while bond yields eased. Analysts flagged valuation risk after the move.', 0.4),
+    card(2, 'imf', 'IMF', 'World Economic Outlook update: global growth steady, trade risks remain', "The Fund kept its global growth forecast and warned that new tariffs could weigh on investment in the coming year.", 5),
+    card(3, 'oecd', 'OECD', 'Inflation in G20 economies slows for a third month', 'Consumer price growth eased across most member economies, led by lower energy prices.', 27),
+    card(4, 'grok', 'Grok News Advisor', 'Euro-area retail sales edge higher in September', 'Sales volumes rose slightly month on month; the report is a first estimate and may be revised.', 49, 'javascript:alert(1)'),
+    { ...card(5, 'oecd', 'OECD', 'A report with an unreadable date and a very-long-unbroken-token-' + 'x'.repeat(60), 'Dates that cannot be parsed read "date unknown", never "Invalid Date".', 0), publishedAt: 'not a date' },
+  ],
+});
+
+const makeEvents = (): EarningsEvent[] => [
+  { symbol: 'NVDA', date: day(1), epsEstimate: 0.89, hour: 'amc' },
+  { symbol: 'AAPL', date: day(1), epsEstimate: 1.62, hour: 'bmo' },
+  { symbol: 'MSFT', date: day(3), epsEstimate: null, hour: 'dmh' },
+  { symbol: 'ZZZZ', date: day(3), epsEstimate: -0.14, hour: '<b>late</b>' },
+  { symbol: 'KO', date: day(8), epsEstimate: 0.77 },
+];
+
+export const DevNewsletterPage = () => {
+  const [DIGEST] = useState(makeDigest);
+  const [EVENTS] = useState(makeEvents);
+  const [state, setState] = useState<DevState>('ready');
+  const [scope, setScope] = useState<EarningsScope>('market');
+  const [win, setWin] = useState<EarningsWindow>('two-weeks');
+  const status = state === 'loading' ? 'loading' : state === 'error' ? 'error' : 'ready';
+  const digest: DigestResponse | null =
+    state === 'empty' ? { ...DIGEST, cards: [] } : state === 'unconfigured' ? { ...DIGEST, cards: [], sources: DIGEST.sources.map((s) => ({ ...s, status: 'skipped', count: 0 })) } : DIGEST;
+  const earnings: EarningsResponse = {
+    status: 'ok',
+    events: state === 'empty' ? [] : scope === 'mine' ? EVENTS.filter((e) => e.symbol === 'AAPL' || e.symbol === 'NVDA') : EVENTS,
+    from: day(0), to: day(14), asOf: ago(0),
+  };
+  if (state === 'unconfigured') earnings.status = 'unconfigured';
+
+  return (
+    <>
+      <div className="dash nl">
+        <div className="dash-ccy"><span className="dash-k">Dev state</span><RadioGroup label="Dev state" value={state} options={STATES} layout="wrap" onChange={setState} /></div>
+      </div>
+      <NewsletterView
+        digest={<DigestView status={status} data={digest} onRetry={() => setState('ready')} onRefresh={() => setState('ready')} />}
+        earnings={
+          <EarningsView status={status} data={earnings} scope={scope} onScope={setScope} canFilterMine signedIn win={win} onWin={setWin} mine={new Set(['AAPL', 'NVDA'])} hasEu onRetry={() => setState('ready')} />
+        }
+      />
+    </>
+  );
+};

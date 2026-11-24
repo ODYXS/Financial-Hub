@@ -1,0 +1,35 @@
+/* Popover (components/Popover.tsx): a non-modal liquid glass panel under its trigger, and the 22px "?" trigger that sits next to a label.
+   Tokens only. The panel enters from 5px toward its trigger at .97 scale on the spring and leaves in 140ms; one CSS transition each way, so a
+   reopen during the leave reverses from where it is. Reduced motion drops the transform and keeps a short fade. Nothing runs at rest. */
+
+.po{--po-leave:140ms;--po-dy:-5px;position:absolute;left:0;top:0;z-index:var(--z-dialog);box-sizing:border-box;width:min(22rem,100vw - 20px);min-width:12rem;
+  padding:var(--tile-pad);border-radius:var(--r-lg);color:var(--ink);font-size:.9rem;line-height:1.5;outline:0;
+  background-color:color-mix(in oklab,var(--solid) 94%,transparent);   /* near opaque: the text stays readable over whatever sits behind (the lens blur is not available everywhere) */
+  box-shadow:inset 0 var(--bw) 0 var(--edge),inset 0 0 0 var(--bw) var(--hair),var(--shadow-3);
+  transform-origin:var(--po-x,50%) 0;
+  opacity:0;transform:translateY(var(--po-dy)) scale(.97);
+  transition:opacity var(--po-leave) var(--ease),transform var(--po-leave) var(--ease)}
+.po[data-side="top"]{--po-dy:5px;transform-origin:var(--po-x,50%) 100%}
+.po[data-open]{opacity:1;transform:none;transition:opacity var(--dur-2) var(--ease),transform var(--dur-3) var(--spring)}
+.po>*{margin:0}
+.po>*+*{margin-top:var(--sp-2)}
+.po-title{font-size:1rem;font-weight:var(--w-semibold);letter-spacing:-.01em}
+.po-note{color:var(--muted);font-size:.8rem}
+
+/* the trigger: a 22px circle; the ::after widens the hit area to 32px, and the negative block margin keeps the label row one label line high */
+.po-help{position:relative;flex:none;display:inline-grid;place-items:center;width:22px;height:22px;margin-block:-4px;padding:0;border:0;border-radius:var(--r-pill);
+  color:var(--ink);cursor:pointer;background-color:var(--glass);
+  box-shadow:inset 0 var(--bw) 0 var(--edge),inset 0 0 0 var(--bw) var(--hair);
+  transition:transform var(--dur-2) var(--spring),background-color var(--dur-1) var(--ease),box-shadow var(--dur-1) var(--ease)}
+.po-help::after{content:"";position:absolute;inset:-5px}
+.po-help svg{width:var(--ic-sm);height:var(--ic-sm);fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.po-help[aria-expanded="true"]{box-shadow:inset 0 0 0 var(--bw-strong) color-mix(in oklab,var(--accent) 70%,transparent)}
+@media (hover:hover){
+  .po-help:hover{transform:translateY(-1px) scale(1.08);background-color:var(--glass-hi);
+    box-shadow:inset 0 var(--bw) 0 var(--edge),inset 0 0 0 var(--bw) var(--hair),0 8px 20px -10px color-mix(in oklab,var(--accent) 60%,transparent)}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .po,.po[data-open]{transform:none;transition:opacity var(--dur-1) linear!important}   /* !important: shell.css switches every transition off under reduced motion; this opacity fade is kept on purpose */
+  .po-help,.po-help:hover{transform:none;transition:none}
+}

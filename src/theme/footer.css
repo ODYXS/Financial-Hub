@@ -1,0 +1,44 @@
+/* ODYXS footer: full-bleed, attached to the bottom edge of the page. The background and the hairline top edge run to the screen edges; the
+   content sits on the --page-w column as ONE grid of card blocks in the page cards' glass (r-xl): brand, Explore, Legal, then the disclaimer and
+   copyright / hosting. One column on phones, two from 600px, three from 900px (equal heights per row). Night and Day by tokens; nothing animates at rest. */
+
+/* --cc-pad: room for the cookie surface (--cc-room, set by CookieConsent). The reopen dot only covers text where the page gutter is narrower than
+   the dot (under 1216px); the bar and the panel are wide, so they always get it. */
+.foot{--cc-pad:0px;width:100%;margin:0;padding:var(--sp-4) 0 calc(max(var(--sp-5),var(--cc-pad)) + env(safe-area-inset-bottom));
+  background:var(--frost);border-top:var(--bw) solid var(--hair);color:var(--ink);font-size:.95rem;
+  transition:background-color var(--dur-3) var(--ease)}
+html:has(.cc:not([data-view="dot"])) .foot{--cc-pad:var(--cc-room,calc(var(--field-h) + var(--sp-4)))}
+@media (max-width:1215px){.foot{--cc-pad:var(--cc-room,calc(var(--field-h) + var(--sp-4)))}}
+.foot-in{width:var(--page-w);margin-inline:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-4)}
+.foot-in>*{min-width:0}
+
+/* a block: the page cards' glass with a tighter pad and left-aligned content (the kit card centres a column) */
+.foot .foot-card{width:100%;margin:0;align-items:flex-start;justify-content:flex-start;gap:var(--sp-2);padding:var(--sp-4);text-align:left}
+.foot-brand p{margin:0;color:var(--muted)}
+.foot-name{display:inline-flex;align-items:center;gap:var(--sp-3);min-height:40px;color:var(--ink);text-decoration:none}
+.foot h2{margin:0;color:color-mix(in oklab,var(--muted) 55%,var(--ink));font-size:.78rem;font-weight:var(--w-medium);letter-spacing:.06em;text-transform:uppercase}
+.foot ul{width:100%;margin:0;padding:0;list-style:none;display:grid;grid-template-columns:minmax(0,1fr)}
+.foot .foot-cols{grid-template-columns:repeat(2,minmax(0,1fr))}   /* four links as two columns: the block stays as short as its neighbours */
+@media (max-width:599px){.foot .foot-row{grid-template-columns:repeat(2,minmax(0,1fr))}}   /* under 600px a block is wide and the Legal pair fits side by side */
+.foot ul :is(a,button){display:inline-flex;align-items:center;min-height:40px;border-radius:var(--r-sm);color:var(--ink);text-decoration:none}
+.foot button{padding:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
+@media (hover:hover){.foot :is(a,button):hover{text-decoration:underline;text-underline-offset:4px}}
+
+/* disclaimer: the same block, ink on an accent-tinted ground so it reads at a glance */
+html.rh[data-mood] .foot .foot-card.disclaimer{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-1) var(--sp-4);margin:0;
+  background:color-mix(in oklab,var(--accent) 14%,var(--solid));color:var(--ink);font-size:1rem;font-weight:var(--w-medium)}
+.disclaimer a{color:var(--ink);font-weight:var(--w-semibold);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--accent)}
+@media (hover:hover){.disclaimer a:hover{text-decoration-thickness:2px}}
+
+.foot .foot-base{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-1) var(--sp-4);color:var(--muted);font-size:.9rem}
+
+@media (min-width:600px){
+  .foot-in{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .foot-brand,.disclaimer,.foot-base{grid-column:1/-1}
+}
+@media (min-width:900px){
+  .foot-in{grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,1fr)}
+  .foot-brand{grid-column:auto}
+  .disclaimer{grid-column:span 2}
+  .foot-base{grid-column:auto}
+}

@@ -1,0 +1,11 @@
+/* AnimatedNumber: a figure made of slots. Tabular numerals so every digit is the same width; digit columns clip a 30-line strip (0-9 three times)
+   to one line. Nothing moves at rest; the motion is driven from the component (Web Animations) and skipped under reduced motion there. */
+
+.an{position:relative;display:inline-block;font-variant-numeric:tabular-nums;line-height:1.15;vertical-align:baseline}
+.an-vis{display:inline-flex;align-items:baseline;white-space:pre}
+.an-slot{display:inline-block;white-space:pre;line-height:1.15}
+.an-col{height:1.15em;overflow:hidden}
+.an-strip{display:block;white-space:pre;line-height:1.15}
+/* count-up and wait: the final text reserves the width, the live text is drawn over it */
+.an-size{visibility:hidden}
+.an-live{position:absolute;left:0;top:0}

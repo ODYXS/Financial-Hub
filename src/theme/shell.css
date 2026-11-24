@@ -1,0 +1,102 @@
+/* ODYXS shell: page frame, top bar, glass card, banner. (The footer lives in footer.css.) Lifted from the Momentum site layer (ODYXS patterns/site.css),
+   written on the kit tokens. Phone first; Night and Day both work; nothing runs at rest. */
+
+html{overflow-y:scroll}   /* the scrollbar track is always there, so the bar never shifts between short and long pages and the footer reaches the screen edge */
+body{overflow-x:clip}
+#root{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+main{flex:1 0 auto;padding-top:calc(var(--bar-top) + var(--bar-h) + var(--sp-6))}   /* clears the fixed bar, then sp-6: the same distance as the last card to the footer (.page padding-bottom) */
+.skip{position:absolute;left:var(--sp-4);top:-80px;z-index:var(--z-skip);padding:var(--sp-2) var(--sp-4);border-radius:var(--r-pill);background:var(--ink);color:var(--room);font-weight:var(--w-semibold);text-decoration:none}
+.skip:focus{top:var(--bar-top)}
+.page{width:var(--page-w);margin-inline:auto;padding-bottom:var(--sp-6);display:flex;flex-direction:column;align-items:center;gap:var(--sp-5)}
+
+/* glass in the flow is static (no live blur over a fixed smooth room); only the bar blurs */
+html.rh .lg:not(.topbar){-webkit-backdrop-filter:none;backdrop-filter:none}
+html.rh[data-mood="night"] .glass-card.lg{background-color:rgba(150,175,235,.11)}   /* cool blue cast over the navy room */
+
+/* ---- top bar: logo | nav | tools; the middle cell is centred exactly (equal side cells) ---- */
+.topbar{position:fixed;top:var(--bar-top);left:0;right:0;z-index:var(--z-bar);width:var(--page-w);height:var(--bar-h);margin-inline:auto;padding:0 6px;   /* 6px: the one-off inset of the bar's items from its rim (no token between sp-1 and sp-2) */
+ gap:var(--sp-3);
+  grid-template-columns:minmax(0,1fr) auto;background-color:var(--frost);-webkit-backdrop-filter:blur(26px) saturate(1.6);backdrop-filter:blur(26px) saturate(1.6)}
+.topbar>:first-child{justify-content:flex-start}
+.topbar>:last-child{justify-content:flex-end;gap:var(--sp-2)}
+.lead{min-width:0}
+.brand{display:flex;align-items:center;gap:var(--sp-3);min-height:40px;padding-left:var(--sp-3);color:var(--ink);text-decoration:none}
+.logo,.wordmark{display:block;flex:none;width:auto}   /* width follows the viewBox ratio from the height */
+.logo{height:calc(var(--ic-lg) + var(--sp-2))}
+.wordmark{height:var(--ic-md)}   /* cap height about 1/1.6 of the mark, as in the lockup */
+.topnav,.signin-slot{display:none;align-items:center;gap:var(--sp-1)}
+.signin-slot{white-space:nowrap}
+.topnav{grid-auto-flow:column;grid-auto-columns:1fr;align-items:stretch}   /* five equal cells, as wide as the widest label; the liquid pill (liquid.css) follows hover and focus */
+.mode-host{display:contents}
+.topbar .seg{width:80px;height:40px;border-radius:var(--r-pill)}
+.topbar .seg button{padding:0}
+.topbar .seg-t{display:none}   /* mountMood adds a word beside each icon: the bar shows icons only */
+.topbar .menu-btn{padding:6px var(--sp-3)}
+/* Night / Day switch: the thumb and icon are placed from <html data-mood> in CSS, so nothing slides on load (Layout adds .ready after two frames) */
+html.rh[data-mood="day"] .seg.mode .thumb{transform:translateX(100%)}
+html.rh[data-mood="night"] .seg.mode [data-mood="night"],html.rh[data-mood="day"] .seg.mode [data-mood="day"]{color:var(--room)}
+html.rh:not(.ready) .seg.mode :is(.thumb,button){transition:none}
+@media (max-width:480px){
+  .topbar{gap:var(--sp-2)}
+  .topbar .seg{width:76px}
+  .topbar .menu-btn{width:44px;padding:0}
+  .menu-t{display:none}
+}
+@media (min-width:900px){
+  .topbar{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+  .topnav{display:grid}
+  .signin-slot{display:flex}
+  .topbar .seg{width:84px;height:44px;border-radius:var(--r-pill)}
+  .topbar .menu-btn{display:none}
+}
+
+/* menu sheet (under 900px): the glass morphs out of the Menu button (TopBar.tsx runs it with the Web Animations API from the button's rect to this
+   fixed rect). The scrim blurs in, the content rises after the glass has opened. Radii are concentric: sheet r-xl, its padding sp-4, so the controls inside get r-xl minus sp-4 */
+.share-ov{overflow-y:auto}
+.menu-sheet[data-closing]{pointer-events:none}   /* a closing sheet lets the Menu button (or the page) take the next tap */
+.menu-sheet .share-box{position:fixed;top:calc(var(--bar-top) + var(--bar-h) + var(--sp-2));left:50%;width:var(--page-w);margin:0 0 0 calc(var(--page-w) / -2);padding:var(--sp-4);
+  max-height:calc(100dvh - var(--bar-top) - var(--bar-h) - var(--sp-2) - var(--sp-4));overflow-y:auto}
+.menu-sheet[data-busy] .share-box{overflow:hidden}
+.sheet-body{display:flex;flex-direction:column;gap:var(--sp-3)}
+.menu-sheet :is(.share-btn,.share-x,.pill){border-radius:calc(var(--r-xl) - var(--sp-4))}
+.menu-sheet .share-btn{min-height:48px}
+.share-btn[aria-current]{background:var(--ink);color:var(--room)}
+.sheet-nav{display:grid;gap:var(--sp-2)}
+/* while the sheet is open the Menu button's icon and label soften away behind the glass */
+.menu-btn :is(svg,.menu-t){transition:opacity var(--dur-2) var(--ease),filter var(--dur-2) var(--ease)}
+.menu-btn[aria-expanded="true"] :is(svg,.menu-t){opacity:0;filter:blur(3px)}
+
+/* ---- phone (under 900px): plain room with a soft accent glow instead of the fluted glass; touch gets no tap flash ---- */
+@media (max-width:899px){
+  html.rh::before{content:"";position:fixed;inset:0;z-index:var(--z-under);pointer-events:none;
+    background-image:radial-gradient(ellipse 110% 38% at 50% 0,color-mix(in oklab,var(--accent) 15%,transparent),transparent),
+      radial-gradient(ellipse 110% 30% at 50% 100%,color-mix(in oklab,var(--accent) 10%,transparent),transparent)}
+  body{background:transparent}
+  a,button{-webkit-tap-highlight-color:transparent}
+}
+
+/* header card (eyebrow, display, lede) of every page: the column's full width, one padding and one rhythm (kit values) */
+.page-head{width:100%;text-align:center}
+
+/* Night / Day: surfaces with unregistered colours ease between rooms */
+.topbar{transition:background-color var(--dur-3) var(--ease),box-shadow var(--dur-3) var(--ease)}
+
+/* Night / Day switch feel (ODYXS patterns/site.css): a press squeezes the thumb toward the other side, it settles with a small overshoot, and
+   useSwitchFeel drags it with resistance. Only where motion is allowed; the transform-origin keeps the squeeze anchored on the thumb's own side */
+@media (prefers-reduced-motion:no-preference){
+  html.rh .seg.mode .thumb{transform-origin:0 50%;transition:transform var(--dur-2) var(--soft-spring),scale var(--dur-1) var(--ease)}
+  html.rh[data-mood="day"] .seg.mode .thumb{transform-origin:200% 50%}
+  html.rh .seg.mode.press .thumb{scale:1.08 1}
+  html.rh .seg.mode.sliding .thumb{transition:none}
+}
+
+/* ---- /design page (dev only) ---- */
+.ds{width:var(--page-w);margin-inline:auto;padding-bottom:var(--sp-6);display:grid;gap:var(--sp-5)}
+.ds h2{margin:0;font-size:var(--fs-h2);font-weight:var(--w-semibold);letter-spacing:-.02em}
+.ds-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3)}
+.ds-label{min-width:7.5em;color:var(--muted);font-size:.82rem;letter-spacing:.06em;text-transform:uppercase}
+.ds-chip{padding:var(--sp-1) var(--sp-3);border-radius:var(--r-pill);font-weight:var(--w-semibold);font-size:.9rem}
+.ds-gain{color:var(--gain);background:var(--gain-bg)}
+.ds-loss{color:var(--loss);background:var(--loss-bg)}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

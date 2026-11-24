@@ -1,0 +1,45 @@
+// /newsletter: wires the real data hooks into the views. Public page; the user's tickers are read only when signed in (useOwnedRows
+// does nothing signed out) and only while the Earnings tab is open.
+import { useMemo, useState } from 'react';
+import { useAuth } from '../auth/useAuth';
+import { usePositions } from '../dashboard/data/usePositions';
+import { useWatchlist } from '../dashboard/data/useWatchlist';
+import { DigestView } from './DigestView';
+import { EarningsView } from './EarningsView';
+import { earningsTickers, windowRange } from './newsletterMath';
+import type { EarningsWindow } from './newsletterMath';
+import { NewsletterView } from './NewsletterView';
+import { useDigest } from './useDigest';
+import { useEarnings } from './useEarnings';
+import type { EarningsScope } from './useEarnings';
+
+const MAX_SYMBOLS = 40; // keeps the request URL short; the calendar is a filter, not an export
+
+const DigestTab = () => {
+  const { status, data, refresh } = useDigest();
+  return <DigestView status={status} data={data} onRetry={refresh} onRefresh={refresh} />;
+};
+
+const EarningsTab = () => {
+  const { status: auth } = useAuth();
+  const positions = usePositions();
+  const watchlist = useWatchlist();
+  const [pref, setPref] = useState<EarningsScope | null>(null); // null = not chosen yet: follow the default
+  const [win, setWin] = useState<EarningsWindow>('two-weeks');
+
+  const { us, hasEu } = useMemo(() => earningsTickers([...positions.items, ...watchlist.items].map((i) => i.ticker)), [positions.items, watchlist.items]);
+  const signedIn = auth === 'signed-in';
+  const canFilterMine = signedIn && us.length > 0;
+  const scope: EarningsScope = canFilterMine && pref !== 'market' ? 'mine' : 'market';
+  const symbols = useMemo(() => us.slice(0, MAX_SYMBOLS), [us]);
+  const { from, to } = useMemo(() => windowRange(win), [win]);
+  const ready = auth !== 'loading' && positions.status !== 'loading' && watchlist.status !== 'loading'; // know the tickers before the first request
+  const { status, data, retry } = useEarnings({ scope, symbols, from, to, enabled: ready });
+  const mine = useMemo(() => new Set(us), [us]);
+
+  return (
+    <EarningsView status={status} data={data} scope={scope} onScope={setPref} canFilterMine={canFilterMine} signedIn={signedIn} win={win} onWin={setWin} mine={mine} hasEu={hasEu} onRetry={retry} />
+  );
+};
+
+export const NewsletterPage = () => <NewsletterView digest={<DigestTab />} earnings={<EarningsTab />} />;
