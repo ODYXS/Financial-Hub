@@ -13,7 +13,7 @@ Routes: `/` (Discover), `/dashboard` (needs sign-in), `/savings`, `/newsletter`,
 5. [Free-tier limits](#free-tier-limits)
 6. [Caching](#caching)
 7. [Newsletter data sources](#newsletter-data-sources)
-8. [Deployment (Cloudflare Pages)](#deployment-cloudflare-pages)
+8. [Deployment (Cloudflare Workers)](#deployment-cloudflare-workers)
 9. [Supabase setup](#supabase-setup)
 10. [Ongoing maintenance](#ongoing-maintenance)
 11. [Known limitations](#known-limitations)
@@ -25,7 +25,7 @@ Routes: `/` (Discover), `/dashboard` (needs sign-in), `/savings`, `/newsletter`,
 | Layer | Choice |
 |---|---|
 | Front end | React 18, React Router 7, Vite 8, TypeScript 7 |
-| Back end | Cloudflare Pages Functions in `functions/` (`/api/*`), no server of our own |
+| Back end | Cloudflare Worker (`functions/entry.ts`) routing `/api/*` to the handlers in `functions/api/`, static site served from `dist`, no server of our own |
 | Auth and data | Supabase (Google sign-in, Postgres with row level security) |
 | Cache | In-memory per isolate, plus optional Cloudflare KV (`MARKET_CACHE`) |
 | Tests | Vitest, files in `tests/` |
@@ -38,7 +38,7 @@ cp .env.example .env     # fill in the values
 npm run dev              # Vite on http://localhost:5173
 ```
 
-The browser reads `VITE_*` from `.env`. Pages Functions read secrets from `.dev.vars` (same `NAME=value` format, git-ignored). Copy the server-side lines there.
+The browser reads `VITE_*` from `.env`. The Worker reads secrets from `.dev.vars` (same `NAME=value` format, git-ignored). Copy the server-side lines there.
 
 | Script | What it does |
 |---|---|
@@ -50,11 +50,11 @@ The browser reads `VITE_*` from `.env`. Pages Functions read secrets from `.dev.
 
 ### Running the API locally
 
-The API only exists once Pages Functions run. In a second terminal:
+The API only exists once the Worker runs. In a second terminal:
 
 ```
 npm run build
-npx wrangler pages dev dist --port 8788
+npx wrangler dev --port 8788
 ```
 
 Then `npm run dev` in the first terminal and the Vite proxy forwards `/api/*` to it. Check with `http://localhost:8788/api/health` (answers `{"ok":true}`). Port 8788 serves the built `dist/`, so rebuild it if you browse that port directly. Restart wrangler if a change under `functions/` does not show.
@@ -193,22 +193,22 @@ Accepted field names: `title` or `headline` (required); `summary`, `text` or `bo
 
 Checking a feed: open `/api/digest` and read `sources`. A source stuck on `error` means its URL changed or the host blocks servers. Re-check with `curl -A "FinancialHub/1.0" -sS -D - <url> | head` (expect 200 and a body starting with `<rss` or `<feed`), then fix the URL through its env variable. A fix shows after up to 30 min because of the cache.
 
-## Deployment (Cloudflare Pages)
+## Deployment (Cloudflare Workers)
 
-Create a **Pages** project from the Git repository (not a Worker). A Worker project runs `npx wrangler deploy` after the build and fails with "Missing entry-point to Worker script or to assets directory", because `functions/` only works on Pages. Then set:
+The site deploys as one Cloudflare **Worker with static assets**: `wrangler.toml` points `main` at `functions/entry.ts` (answers `/api/*`) and `assets.directory` at `dist` (everything else, with `index.html` as the single-page-app fallback, so `/dashboard` and `/savings` work on a direct visit or refresh). Create a Workers project from the Git repository (Workers & Pages, Create, Connect to Git), then:
 
 | Setting | Value |
 |---|---|
 | Build command | `npm run build` |
-| Build output directory | `dist` |
-| Functions | Detected automatically from `/functions` (routes under `/api`) |
-| Build variables (Settings, Variables, Production and Preview) | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. These are inlined at build time, so redeploy after changing them |
-| Runtime secrets (same page, type Secret) | Any of `FINNHUB_API_KEY`, `TWELVE_DATA_API_KEY`, `X_BEARER_TOKEN`, `GROK_DIGEST_URL`, `X_RSS_URLS`, `X_CASHTAGS`, `IMF_RSS_URL`, `OECD_RSS_URL` |
-| KV (optional) | Create it with `wrangler kv namespace create MARKET_CACHE`, then either bind it as `MARKET_CACHE` in the Pages project (Settings, Functions, KV namespace bindings) or uncomment the `[[kv_namespaces]]` block in `wrangler.toml` and paste the id. Without it the cache is in memory only |
+| Deploy command | `npx wrangler deploy` (the default for a Workers project) |
+| Worker name | Must match `name` in `wrangler.toml` (`financial-hub`), or the build warns and may fail |
+| Build variables (the project's build settings) | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. These are inlined at build time, so redeploy after changing them |
+| Runtime secrets (the Worker's Variables and Secrets, type Secret) | Any of `FINNHUB_API_KEY`, `TWELVE_DATA_API_KEY`, `X_BEARER_TOKEN`, `GROK_DIGEST_URL`, `X_RSS_URLS`, `X_CASHTAGS`, `IMF_RSS_URL`, `OECD_RSS_URL` |
+| KV (optional) | Create it with `wrangler kv namespace create MARKET_CACHE`, then uncomment the `[[kv_namespaces]]` block in `wrangler.toml` and paste the id. Without it the cache is in memory only |
 
-`wrangler.toml` sets `name`, `pages_build_output_dir = "dist"` and `compatibility_date`. Direct upload also works: `npm run build`, then `npx wrangler pages deploy dist`.
+Direct upload also works: `npm run build`, then `npx wrangler deploy`. `npx wrangler deploy --dry-run` checks the config without uploading.
 
-Client-side routes: there is no `public/_redirects` and no `404.html` in the repo. Cloudflare's documented Pages behaviour (not tested here) is to treat a project without a top-level `404.html` as a single-page app and serve `index.html` for unknown paths, so `/dashboard` and `/savings` should work on a direct visit or refresh. Check this on the first preview deployment; if a deep link 404s, add `public/_redirects` containing `/* /index.html 200`.
+The `functions/` handlers are written as Pages Functions (`onRequestGet`) and `functions/entry.ts` calls them, so the same folder would also run on Cloudflare Pages. This repo is set up for Workers: a Pages project reads `pages_build_output_dir`, which `wrangler.toml` no longer has. A Worker project that runs `npx wrangler deploy` against the old Pages config fails with "Missing entry-point to Worker script or to assets directory".
 
 After deploying, open `/api/health`, `/api/digest` and `/api/recommendations?region=all`.
 

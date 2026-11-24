@@ -1,4 +1,4 @@
-// Vite and Vitest config: React plugin, tests under tests/, and a dev proxy sending /api to `wrangler pages dev` (port 8788).
+// Vite and Vitest config: React plugin, tests under tests/, and a dev proxy sending /api to `wrangler dev` (port 8788).
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 

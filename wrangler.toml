@@ -1,7 +1,15 @@
-# Cloudflare Pages config for ODYXS.
+# Cloudflare Workers config for ODYXS (`npx wrangler deploy`, which is what a Git-connected Workers build runs after `npm run build`).
+# The Worker answers /api/* only (functions/entry.ts); every other path is served from dist by the assets layer, with index.html as the
+# single-page-app fallback so /dashboard and /savings work on a direct visit or refresh.
 name = "financial-hub"
-pages_build_output_dir = "dist"
+main = "functions/entry.ts"
 compatibility_date = "2026-11-24"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
 
 # TODO: create the namespace (`wrangler kv namespace create MARKET_CACHE`) and paste its id.
 # [[kv_namespaces]]
