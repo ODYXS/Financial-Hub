@@ -142,6 +142,22 @@ When you add a rule id on the server, add its label in `ruleLabel.ts`; `tests/ru
 
 On the client, `usePortfolioSeries(positions, range)` (`src/features/dashboard/data/usePortfolioHistory.ts`) fetches the history once per symbol set and range (no polling) and feeds `portfolioSeries` (`src/lib/portfolioSeries.ts`): `value` is quantity times the close of each date, `invested` is the cost basis stepping up on buy dates. It is an approximation and says so in `approximations`: daily closes only, today's exchange rates for every past date, and the last close carried over holidays. Positions without history or without an FX rate are listed in `staleSymbols`, not counted as zero.
 
+### Market check on entry
+
+The add and edit position dialog and the watchlist form ask the market before they save (`src/features/dashboard/marketCheck.ts` for the rules, `data/useMarketCheck.ts` for the requests, tests in `tests/market-check.test.ts`).
+
+| Check | Rule | Outcome |
+|---|---|---|
+| Ticker (positions and watchlist) | `GET /api/quotes?symbols=T`: a quote with a finite price | Found: continue. The API answered with no quote for it: blocked, field error "We could not find this ticker on the market. Check the symbol." The lookup itself failed (network, timeout of 8 s, 429, 5xx, 502): blocked, form message "Could not check the market right now. Try again in a moment.", nothing is saved |
+| Preview under the ticker field | Same lookup, once the ticker is valid and has settled for 500 ms or the field loses focus | "Now 354.07 USD" or "Not found". Cached per ticker while the dialog is open, so saving does not repeat the call |
+| Buy price (positions only) | `GET /api/history?symbols=T&range=...` with the smallest range (1m, 3m, 6m, 1y, 5y) that reaches 5 days past the buy date; the last close on or before the buy date is compared with the entered price | Soft warning only: "On 12 Mar 2024 AAPL closed at 171.48 USD. You entered 50.00 USD. Check the price and date." with Edit and Save anyway. Never blocks |
+
+- Bands: more than 25 percent away from the close on daily ranges (1m to 1y), more than 40 percent on 5y, whose closes are weekly. Intraday prices, splits and dividend adjustments can legitimately differ, which is why it is a warning.
+- Skipped without a word: a buy date older than the 5y range, a buy date before the first close (before the listing), any history failure.
+- Editing a position runs the checks only when the ticker, buy price or buy date changed. The watchlist runs the ticker check only.
+- Cost: one quote call per save (none when the preview already looked the ticker up) and at most one history call. Both go through the same per-IP rate limit and 6 h or short caches as the dashboard's own requests.
+- This is a convenience for the person typing, not a security control. The database is written straight from the browser (Supabase with row level security), so anyone can bypass these checks; the only protection of the data is the row level security policies.
+
 ## Free-tier limits
 
 Figures marked "documented" come from comments in this code or the provider docs when it was written and were not re-verified. Where unsure, check the provider's current terms.

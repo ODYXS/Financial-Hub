@@ -1,15 +1,20 @@
-// Watchlist: inline add form (ticker only), live price and day change per item, remove button, empty state. Separate from positions.
-import { useState } from 'react';
+// Watchlist: inline add form (ticker only, checked against the market before it is added), live price and day change per item, remove button,
+// empty state. Separate from positions.
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Pill } from '../../components/Pill';
 import { Sparkline } from '../../components/charts/Sparkline';
 import type { Quote } from '../../lib/apiTypes';
+import { validateWatchlistTicker } from '../../lib/portfolio';
 import type { WatchlistItem } from '../../lib/portfolio';
 import { safeMoney } from './dashboardMath';
 import { useCurrency } from './data/CurrencyContext';
+import { useMarketCheck } from './data/useMarketCheck';
 import type { MutationResult, RowsStatus } from './data/useOwnedRows';
 import { useSymbolHistory } from './data/usePortfolioHistory';
 import { trendTone } from './evolutionMath';
+import { NOT_FOUND_MESSAGE, OFFLINE_MESSAGE } from './marketCheck';
+import { previewHint, Spin } from './MarketHint';
 import { SignedPct } from './Signed';
 
 type WatchlistSectionProps = {
@@ -25,20 +30,39 @@ export const WatchlistSection = ({ items, quotes, status, error, onAdd, onRemove
   const { format } = useCurrency();
   const [ticker, setTicker] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null); // 'add' or the id being removed
+  const [busy, setBusy] = useState<string | null>(null); // 'check' (asking the market), 'add' or the id being removed
+  const { lookup, preview, onBlur } = useMarketCheck(ticker);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   // one month of closes for the row sparklines: one request, no polling; a failure just leaves the sparklines out
   const { histories } = useSymbolHistory(status === 'ready' ? items.map((i) => i.ticker) : [], '1m');
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    setBusy('add');
     setProblem(null);
+    const v = validateWatchlistTicker(ticker);
+    if (!v.ok) return setProblem(v.errors.ticker);
+    setBusy('check');
+    const found = await lookup(v.value.ticker);
+    if (!alive.current) return;
+    if (found.kind !== 'found') {
+      setBusy(null);
+      return setProblem(found.kind === 'failed' ? OFFLINE_MESSAGE : NOT_FOUND_MESSAGE);
+    }
+    setBusy('add');
     const result = await onAdd(ticker);
     setBusy(null);
     if (result.ok) setTicker('');
     else setProblem(result.fieldErrors?.ticker ?? result.message);
   };
+
+  const { node: hint, bad } = problem ? { node: null, bad: false } : previewHint(preview);
 
   const remove = async (id: string) => {
     if (busy) return;
@@ -55,11 +79,12 @@ export const WatchlistSection = ({ items, quotes, status, error, onAdd, onRemove
       <form className="dash-watch-form" noValidate onSubmit={(e) => void add(e)}>
         <div className="dash-field">
           <label htmlFor="watch-ticker" className="sr">Ticker to watch</label>
-          <input id="watch-ticker" type="text" value={ticker} readOnly={busy === 'add'} maxLength={12} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="Ticker, e.g. MSFT"
-            aria-invalid={problem ? true : undefined} aria-describedby={problem ? 'watch-err' : undefined} onChange={(e) => setTicker(e.target.value)} />
+          <input id="watch-ticker" type="text" value={ticker} readOnly={busy === 'add' || busy === 'check'} maxLength={12} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="Ticker, e.g. MSFT"
+            aria-invalid={problem ? true : undefined} aria-describedby={[problem && 'watch-err', 'watch-hint'].filter(Boolean).join(' ')} onChange={(e) => { setTicker(e.target.value); setProblem(null); }} onBlur={onBlur} />
         </div>
-        <Pill variant="primary" type="submit" disabled={busy !== null}>Add</Pill>
+        <Pill variant="primary" type="submit" disabled={busy !== null}>{busy === 'check' ? 'Checking...' : 'Add'}</Pill>
       </form>
+      <p id="watch-hint" className={`dash-hint${bad ? ' bad' : ''}`} role="status">{busy === 'check' ? <><Spin />Checking the market</> : hint}</p>
       {problem && <p id="watch-err" className="dash-err" role="alert">{problem}</p>}
 
       {status === 'loading' && <div className="dash-skel-list" role="status" aria-busy="true" aria-label="Loading watchlist"><i /><i /></div>}

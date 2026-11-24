@@ -173,6 +173,18 @@ html.rh .dash-err{margin:0;color:var(--loss);font-size:.86rem;font-weight:var(--
 .dash-field input::placeholder{color:var(--muted)}
 @media (hover:hover){.dash-field input:hover{background-color:color-mix(in oklab,var(--room) 30%,transparent)}}
 .dash-field.err input,.dash-field input[aria-invalid="true"]{background-color:var(--loss-bg);box-shadow:inset 0 0 0 var(--bw-strong) var(--loss)}
+/* market check on entry: helper line under a field (a live region, kept in the page while empty), spinner, soft price warning step */
+.dash-hint{display:flex;align-items:center;gap:var(--sp-2);margin:0;padding-left:var(--sp-3);color:var(--muted);font-size:.86rem;overflow-wrap:anywhere}
+.dash-hint:empty{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0 0 0 0)}
+html.rh .dash-hint.bad{color:var(--loss);font-weight:var(--w-semibold)}
+.dash-spin{width:1em;height:1em;flex:none;box-sizing:border-box;border:2px solid currentColor;border-right-color:transparent;border-radius:50%}
+@media (prefers-reduced-motion:no-preference){.dash-spin{animation:dash-spin var(--dur-4) linear infinite}}
+@keyframes dash-spin{to{transform:rotate(1turn)}}
+.dash-warn{display:flex;flex-direction:column;gap:var(--sp-4)}
+.dash-warn-box{display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--row-pad);border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow)}   /* nested in the dialog card: concentric */
+.dash-warn-box p{margin:0;overflow-wrap:anywhere}
+.dash-warn-box .dash-hint{padding-left:0}
+.dash-warn-h{margin:0;font-size:var(--fs-h3);font-weight:var(--w-semibold);letter-spacing:-.01em}
 .dash-watch-form{display:flex;align-items:flex-start;gap:var(--sp-2)}
 .dash-watch-form .dash-field{flex:1 1 auto}
 
