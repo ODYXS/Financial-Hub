@@ -195,7 +195,7 @@ Checking a feed: open `/api/digest` and read `sources`. A source stuck on `error
 
 ## Deployment (Cloudflare Pages)
 
-Create a Pages project from the Git repository, then:
+Create a **Pages** project from the Git repository (not a Worker). A Worker project runs `npx wrangler deploy` after the build and fails with "Missing entry-point to Worker script or to assets directory", because `functions/` only works on Pages. Then set:
 
 | Setting | Value |
 |---|---|
