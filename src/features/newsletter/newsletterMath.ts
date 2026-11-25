@@ -1,6 +1,6 @@
 // Pure helpers for the newsletter page: tolerant parsing of feed data, relative and absolute times, source counts, earnings windows,
 // grouping by date and hour labels. Nothing here touches the DOM or the network.
-import type { DigestCard, DigestCategory, DigestSource, EarningsEvent } from '../../lib/apiTypes';
+import type { DigestCard, DigestCategory, DigestSource, EarningsEvent, EarningsHour } from '../../lib/apiTypes';
 import { regionOfTicker } from '../../lib/portfolio';
 import { localToday } from '../dashboard/dashboardMath';
 
@@ -30,12 +30,26 @@ export const cleanSources = (raw: unknown): DigestSource[] =>
       : [],
   );
 
+const fin = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+const HOUR_CODES: readonly string[] = ['bmo', 'amc', 'dmh'];
+
+// the same rules as the server (finnhub.ts parseEarningsRow), applied again so a stale or odd answer cannot reach the rows
 export const cleanEvents = (raw: unknown): EarningsEvent[] =>
-  (Array.isArray(raw) ? raw : []).flatMap((e: Partial<Record<keyof EarningsEvent, unknown>> | null) =>
-    e && isStr(e.symbol) && e.symbol.trim() !== '' && isStr(e.date)
-      ? [{ symbol: e.symbol.trim().toUpperCase(), date: e.date, epsEstimate: typeof e.epsEstimate === 'number' && Number.isFinite(e.epsEstimate) ? e.epsEstimate : null, ...(isStr(e.hour) && e.hour.trim() ? { hour: e.hour.trim() } : {}) }]
-      : [],
-  );
+  (Array.isArray(raw) ? raw : []).flatMap((e: Partial<Record<keyof EarningsEvent, unknown>> | null) => {
+    if (!e || !isStr(e.symbol) || e.symbol.trim() === '' || !isStr(e.date)) return [];
+    const hour = isStr(e.hour) ? e.hour.trim().toLowerCase() : '';
+    const [quarter, year] = [fin(e.quarter), fin(e.year)];
+    const [epsActual, revenueEstimate, revenueActual] = [fin(e.epsActual), fin(e.revenueEstimate), fin(e.revenueActual)];
+    return [{
+      symbol: e.symbol.trim().toUpperCase(), date: e.date, epsEstimate: fin(e.epsEstimate) ?? null,
+      ...(HOUR_CODES.includes(hour) ? { hour: hour as EarningsHour } : {}),
+      ...(quarter !== undefined && Number.isInteger(quarter) && quarter >= 1 && quarter <= 4 ? { quarter } : {}),
+      ...(year !== undefined && Number.isInteger(year) && year >= 1900 && year <= 2200 ? { year } : {}),
+      ...(epsActual !== undefined ? { epsActual } : {}),
+      ...(revenueEstimate !== undefined ? { revenueEstimate } : {}),
+      ...(revenueActual !== undefined ? { revenueActual } : {}),
+    }];
+  });
 
 // ---- times ----
 
@@ -132,13 +146,21 @@ const parseDay = (s: string): Date | null => {
   return localToday(d) === s ? d : null;
 };
 
-export const formatDay = (s: string): string => {
+// "Wed 25 Nov"; with `today` (YYYY-MM-DD) the day itself reads "Today · Wed 25 Nov" and the next one "Tomorrow · Thu 26 Nov"
+export const formatDay = (s: string, today?: string): string => {
   const d = parseDay(s);
-  return d ? new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }).format(d) : 'Date unknown';
+  if (!d) return 'Date unknown';
+  const text = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' }).format(d).replace(',', '');
+  const base = today ? parseDay(today) : null;
+  if (base && s === today) return `Today · ${text}`;
+  if (base && s === localToday(addDays(base, 1))) return `Tomorrow · ${text}`;
+  return text;
 };
 
 export type DayGroup = { date: string; events: EarningsEvent[] }; // date '' = events whose date could not be read, listed last
 
+// Within a day: companies with an EPS estimate first, then by ticker (the company name is not known for rows that have not loaded yet,
+// and a sort that waited for names would shuffle rows as they arrive and make the 25-row pages depend on them).
 export const groupByDate = (events: EarningsEvent[]): DayGroup[] => {
   const by = new Map<string, EarningsEvent[]>();
   for (const e of events) {
@@ -147,18 +169,48 @@ export const groupByDate = (events: EarningsEvent[]): DayGroup[] => {
   }
   return [...by.entries()]
     .sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a < b ? -1 : a > b ? 1 : 0))
-    .map(([date, list]) => ({ date, events: [...list].sort((a, b) => a.symbol.localeCompare(b.symbol)) }));
+    .map(([date, list]) => ({ date, events: [...list].sort((a, b) => Number(b.epsEstimate !== null) - Number(a.epsEstimate !== null) || a.symbol.localeCompare(b.symbol)) }));
 };
 
-const HOURS: Record<string, string> = { bmo: 'Before market open', amc: 'After market close', dmh: 'During market hours' };
+const HOURS: Record<EarningsHour, string> = { bmo: 'Before market opens', amc: 'After market closes', dmh: 'During market hours' };
 
-// known codes get words; anything else is shown as the server sent it (React escapes it); none gives null
-export const hourLabel = (hour: string | undefined): string | null => {
-  const h = hour?.trim();
-  return h ? (HOURS[h.toLowerCase()] ?? h.slice(0, 24)) : null;
+export const hourLabel = (hour: string | undefined): string => (hour && HOUR_CODES.includes(hour) ? HOURS[hour as EarningsHour] : 'Time not given');
+
+export const quarterLabel = (e: Pick<EarningsEvent, 'quarter' | 'year'>): string | null => (e.quarter && e.year ? `Q${e.quarter} ${e.year}` : null);
+
+// Finnhub does not state the unit of revenueEstimate / revenueActual. UNVERIFIED: 1 = the raw number is in the company's reporting currency
+// (shown with a dollar sign, as the list is US listings). If live numbers show thousands or millions, change this one constant.
+export const REVENUE_SCALE = 1;
+
+const MONEY = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+// "$1.93"; a loss is "-$0.35" (a value that rounds to zero is just "$0.00")
+export const formatEps = (n: number): string => {
+  const abs = MONEY.format(Math.abs(n));
+  return n < 0 && abs !== '0.00' ? '-$' + abs : '$' + abs;
 };
 
-export const formatEps = (n: number | null): string => (n === null || !Number.isFinite(n) ? 'n/a' : new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n));
+// compact money: "$12.4B", "$124.5B", "$2B", "$41.2M", "$950K", "$800"
+export const formatRevenue = (n: number): string => {
+  const v = Math.abs(n * REVENUE_SCALE);
+  const [div, unit] = v >= 1e9 ? [1e9, 'B'] : v >= 1e6 ? [1e6, 'M'] : v >= 1e3 ? [1e3, 'K'] : [1, ''];
+  const text = String(Number((v / div).toFixed(unit === '' ? 0 : 1))); // one decimal, a trailing .0 dropped
+  return (n < 0 && Number(text) !== 0 ? '-' : '') + '$' + text + unit;
+};
+
+export type Verdict = { kind: 'beat' | 'miss' | 'inline'; label: string };
+
+// Actual against estimate. A gap of at most `tol` is "In line" (EPS: 1 cent; the 1e-9 absorbs float noise such as 1.93 - 1.92).
+// Beat or Missed carries the size of the gap, formatted by `fmt`.
+export const verdict = (actual: number, estimate: number, tol: number, fmt: (n: number) => string): Verdict => {
+  const gap = actual - estimate;
+  if (Math.abs(gap) <= tol + 1e-9) return { kind: 'inline', label: 'In line' };
+  return gap > 0 ? { kind: 'beat', label: 'Beat by ' + fmt(gap) } : { kind: 'miss', label: 'Missed by ' + fmt(-gap) };
+};
+
+export const epsVerdict = (actual: number, estimate: number): Verdict => verdict(actual, estimate, 0.01, formatEps);
+// revenue has no cent rule: within half a percent of the estimate counts as in line (a choice of this app, see README)
+export const revenueVerdict = (actual: number, estimate: number): Verdict => verdict(actual, estimate, Math.abs(estimate) * 0.005, formatRevenue);
 
 // The calendar covers US-listed companies: keep US tickers only (sorted, unique) and say whether any euro-area ticker was left out.
 export const earningsTickers = (tickers: string[]): { us: string[]; hasEu: boolean } => {

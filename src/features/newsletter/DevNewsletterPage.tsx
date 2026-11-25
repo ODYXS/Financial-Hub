@@ -82,17 +82,23 @@ const makeBriefs = (): GrokBriefRow[] => [
   ] },
 ];
 
+// every state of a row: reported and beat, reported and missed, in line, a loss expected, no estimate, each timing value and no timing
 const makeEvents = (): EarningsEvent[] => [
-  { symbol: 'NVDA', date: day(1), epsEstimate: 0.89, hour: 'amc' },
-  { symbol: 'AAPL', date: day(1), epsEstimate: 1.62, hour: 'bmo' },
-  { symbol: 'MSFT', date: day(3), epsEstimate: null, hour: 'dmh' },
-  { symbol: 'ZZZZ', date: day(3), epsEstimate: -0.14, hour: '<b>late</b>' },
-  { symbol: 'KO', date: day(8), epsEstimate: 0.77 },
+  { symbol: 'NVDA', date: day(0), epsEstimate: 0.89, hour: 'amc', quarter: 3, year: 2026, epsActual: 0.96, revenueEstimate: 32_000_000_000, revenueActual: 35_100_000_000 },
+  { symbol: 'AAPL', date: day(0), epsEstimate: 1.62, hour: 'bmo', quarter: 4, year: 2026, epsActual: 1.55, revenueEstimate: 124_500_000_000, revenueActual: 123_900_000_000 },
+  { symbol: 'KO', date: day(0), epsEstimate: 0.77, hour: 'bmo', quarter: 3, year: 2026, epsActual: 0.78, revenueEstimate: 11_900_000_000, revenueActual: 11_920_000_000 },
+  { symbol: 'MSFT', date: day(1), epsEstimate: null, hour: 'dmh', quarter: 2, year: 2026 },
+  { symbol: 'ZZZZ', date: day(1), epsEstimate: -0.35 },
+  { symbol: 'TSLA', date: day(1), epsEstimate: 1.93, hour: 'amc', quarter: 3, year: 2026, revenueEstimate: 25_400_000_000 },
+  { symbol: 'SMLC', date: day(1), epsEstimate: null, quarter: 3, year: 2026, revenueEstimate: 41_200_000 },
+  { symbol: 'NOEST', date: day(3), epsEstimate: null },
+  { symbol: 'WMT', date: day(3), epsEstimate: 0.6, hour: 'bmo', quarter: 3, year: 2026, revenueEstimate: 170_000_000_000 },
+  { symbol: 'LOSS', date: day(8), epsEstimate: -0.14, hour: 'amc', quarter: 3, year: 2026, epsActual: -0.05 },
 ];
 
 // ZZZZ has no name on purpose: the row shows the ticker alone
-const NAMES = { NVDA: 'NVIDIA Corporation', AAPL: 'Apple Inc.', MSFT: 'Microsoft Corporation', KO: 'The Coca-Cola Company' };
-const SECTORS = { NVDA: 'Technology', AAPL: 'Technology', MSFT: 'Technology', KO: 'Consumer Defensive' };
+const NAMES = { NVDA: 'NVIDIA Corporation', AAPL: 'Apple Inc.', MSFT: 'Microsoft Corporation', KO: 'The Coca-Cola Company', TSLA: 'Tesla, Inc.', SMLC: 'Small Cap Holdings Incorporated of the Northern Territories', WMT: 'Walmart Inc.' };
+const SECTORS = { NVDA: 'Technology', AAPL: 'Technology', MSFT: 'Technology', KO: 'Consumer Defensive', TSLA: 'Consumer Cyclical', WMT: 'Consumer Defensive' };
 
 export const DevNewsletterPage = () => {
   const [DIGEST] = useState(makeDigest);

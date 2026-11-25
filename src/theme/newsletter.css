@@ -1,4 +1,4 @@
-/* ODYXS newsletter: tabs, digest feed cards, source status strip, earnings rows. Builds on dashboard.css (cards, radio pills, badges,
+/* ODYXS newsletter: tabs, digest feed cards, source status strip (earnings rows are in earnings.css). Builds on dashboard.css (cards, radio pills, badges,
    states). Tokens only. Phone first: >= 16px gutter from .dash, every grid child has min-width:0, rows stack under 600px, nothing scrolls
    sideways at 360px. Hover only under (hover:hover). Nothing runs at rest; the shell's reduced-motion rule covers the rest. */
 
@@ -43,23 +43,6 @@
 .nl-link{display:inline-flex;align-items:center;gap:var(--sp-1);margin-top:auto;padding-top:var(--sp-1);color:var(--ink);font-size:.9rem;font-weight:var(--w-semibold);overflow-wrap:anywhere}
 .nl-link svg{width:var(--ic-sm);height:var(--ic-sm);flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 @media (hover:hover){.nl-link:hover{color:var(--accent)}}
-
-/* earnings: a stacked card per event on phones, a three-column row from 600px */
-.nl-day{display:grid;gap:var(--sp-2)}
-.nl-day-h{margin:0;color:var(--muted);font-size:.78rem;font-weight:var(--w-medium);letter-spacing:.06em;text-transform:uppercase}
-.nl-erows{margin:0;padding:0;list-style:none;display:grid;gap:var(--sp-2)}
-.nl-erow{min-width:0;padding:var(--row-pad);border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow);display:grid;gap:var(--sp-1)}
-.nl-erow>*{min-width:0;overflow-wrap:anywhere}
-.nl-sym{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2)}
-.nl-yours{color:var(--accent)}
-.nl-eps{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--sp-2)}
-.nl-num{font-variant-numeric:tabular-nums;font-weight:var(--w-semibold)}
-.nl-hour{font-size:.9rem}
-@media (min-width:600px){
-  .nl-erows{gap:0}
-  .nl-erow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr);align-items:center;gap:var(--sp-4);padding:var(--sp-3) var(--sp-2);border-radius:0;background:none;box-shadow:none;border-top:var(--bw) solid var(--hair)}
-  .nl-hour{text-align:right}
-}
 
 /* digest header: title and Refresh on the left, the Ask AI control anchored to the end. Under 720px of header width the control takes its
    own row (its slot is a fixed 44px, so opening it moves nothing and cannot cover the title) */

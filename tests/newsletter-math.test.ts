@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DigestCard, DigestSource } from '../src/lib/apiTypes';
 import {
-  absoluteTime, categoryChips, CATEGORIES, cleanCards, cleanEvents, cleanSources, earningsTickers, filterCards, formatDay, formatEps, groupByDate, headlineMix, hourLabel, newestFirst, relativeTime, sourceCounts,
+  absoluteTime, categoryChips, CATEGORIES, cleanCards, cleanEvents, cleanSources, earningsTickers, filterCards, epsVerdict, formatDay, formatEps, formatRevenue, groupByDate, headlineMix, hourLabel, quarterLabel, revenueVerdict, newestFirst, relativeTime, sourceCounts,
   sourceStatusText, visibleSources, windowRange,
 } from '../src/features/newsletter/newsletterMath';
 
@@ -87,7 +87,7 @@ describe('windowRange', () => {
 });
 
 describe('groupByDate / formatDay', () => {
-  it('groups by day ascending, symbols sorted, unreadable dates last', () => {
+  it('groups by day ascending, estimates first then symbol, unreadable dates last', () => {
     const g = groupByDate([
       { symbol: 'MSFT', date: '2026-11-26', epsEstimate: 1 },
       { symbol: 'ZZ', date: 'soon', epsEstimate: null },
@@ -96,31 +96,77 @@ describe('groupByDate / formatDay', () => {
       { symbol: 'BAD', date: '2026-02-30', epsEstimate: null },
     ]);
     expect(g.map((d) => d.date)).toEqual(['2026-11-25', '2026-11-26', '']);
-    expect(g[1].events.map((e) => e.symbol)).toEqual(['AAPL', 'MSFT']);
+    expect(g[1].events.map((e) => e.symbol)).toEqual(['MSFT', 'AAPL']); // MSFT has an estimate, AAPL has none
     expect(g[2].events.map((e) => e.symbol)).toEqual(['BAD', 'ZZ']);
     expect(groupByDate([])).toEqual([]);
   });
-  it('formats the weekday and date, and flags a bad date', () => {
-    expect(formatDay('2026-11-25')).toMatch(/Wednesday.*25.*November/);
+  it('formats the weekday and date, says Today and Tomorrow, and flags a bad date', () => {
+    expect(formatDay('2026-11-25')).toBe('Wed 25 Nov');
+    expect(formatDay('2026-11-25', '2026-11-25')).toBe('Today · Wed 25 Nov');
+    expect(formatDay('2026-11-26', '2026-11-25')).toBe('Tomorrow · Thu 26 Nov');
+    expect(formatDay('2026-11-28', '2026-11-25')).toBe('Sat 28 Nov');
+    expect(formatDay('2026-01-01', '2025-12-31')).toBe('Tomorrow · Thu 1 Jan'); // across a year end
+    expect(formatDay('2026-11-25', 'garbage')).toBe('Wed 25 Nov');
     expect(formatDay('2026-02-30')).toBe('Date unknown');
     expect(formatDay('x')).toBe('Date unknown');
   });
 });
 
-describe('hourLabel / formatEps', () => {
-  it('maps known codes, keeps unknown text as sent, and hides empty', () => {
-    expect(hourLabel('bmo')).toBe('Before market open');
-    expect(hourLabel(' AMC ')).toBe('After market close');
+describe('hourLabel / quarterLabel', () => {
+  it('maps the three codes to words and everything else to "Time not given"', () => {
+    expect(hourLabel('bmo')).toBe('Before market opens');
+    expect(hourLabel('amc')).toBe('After market closes');
     expect(hourLabel('dmh')).toBe('During market hours');
-    expect(hourLabel('<b>x</b>')).toBe('<b>x</b>');
-    expect(hourLabel('')).toBeNull();
-    expect(hourLabel(undefined)).toBeNull();
+    for (const odd of ['<b>x</b>', '', 'constructor', undefined]) expect(hourLabel(odd)).toBe('Time not given');
   });
-  it('shows two decimals, n/a for null or non-finite', () => {
-    expect(formatEps(1.5)).toBe('1.50');
-    expect(formatEps(-0.141)).toBe('-0.14');
-    expect(formatEps(null)).toBe('n/a');
-    expect(formatEps(NaN)).toBe('n/a');
+  it('needs both the quarter and the year', () => {
+    expect(quarterLabel({ quarter: 3, year: 2026 })).toBe('Q3 2026');
+    expect(quarterLabel({ quarter: 3 })).toBeNull();
+    expect(quarterLabel({ year: 2026 })).toBeNull();
+  });
+});
+
+describe('formatEps / formatRevenue', () => {
+  it('shows dollars with two decimals and a minus sign for a loss', () => {
+    expect(formatEps(1.93)).toBe('$1.93');
+    expect(formatEps(1.5)).toBe('$1.50');
+    expect(formatEps(-0.35)).toBe('-$0.35');
+    expect(formatEps(-0.001)).toBe('$0.00');
+    expect(formatEps(0)).toBe('$0.00');
+    expect(formatEps(1234.5)).toBe('$1,234.50');
+  });
+  it('shortens revenue to B, M and K', () => {
+    expect(formatRevenue(12_400_000_000)).toBe('$12.4B');
+    expect(formatRevenue(394_000_000_000)).toBe('$394B');
+    expect(formatRevenue(124_500_000_000)).toBe('$124.5B');
+    expect(formatRevenue(2_000_000_000)).toBe('$2B');
+    expect(formatRevenue(41_200_000)).toBe('$41.2M');
+    expect(formatRevenue(950_000)).toBe('$950K');
+    expect(formatRevenue(800)).toBe('$800');
+    expect(formatRevenue(0)).toBe('$0');
+    expect(formatRevenue(-2_500_000_000)).toBe('-$2.5B');
+  });
+});
+
+describe('epsVerdict / revenueVerdict', () => {
+  it('Beat or Missed by the gap, and In line within one cent either way', () => {
+    expect(epsVerdict(2.0, 1.93)).toEqual({ kind: 'beat', label: 'Beat by $0.07' });
+    expect(epsVerdict(1.86, 1.93)).toEqual({ kind: 'miss', label: 'Missed by $0.07' });
+    expect(epsVerdict(1.93, 1.93)).toEqual({ kind: 'inline', label: 'In line' });
+    expect(epsVerdict(1.93, 1.92).kind).toBe('inline'); // exactly one cent: float noise must not tip it
+    expect(epsVerdict(1.92, 1.93).kind).toBe('inline');
+    expect(epsVerdict(1.94, 1.92)).toEqual({ kind: 'beat', label: 'Beat by $0.02' });
+    expect(epsVerdict(1.91, 1.93)).toEqual({ kind: 'miss', label: 'Missed by $0.02' });
+  });
+  it('treats a smaller loss as a beat and a bigger one as a miss', () => {
+    expect(epsVerdict(-0.05, -0.14)).toEqual({ kind: 'beat', label: 'Beat by $0.09' });
+    expect(epsVerdict(-0.2, -0.14)).toEqual({ kind: 'miss', label: 'Missed by $0.06' });
+    expect(epsVerdict(0.05, -0.2)).toEqual({ kind: 'beat', label: 'Beat by $0.25' });
+  });
+  it('compares revenue with a half percent band', () => {
+    expect(revenueVerdict(35_100_000_000, 32_000_000_000)).toEqual({ kind: 'beat', label: 'Beat by $3.1B' });
+    expect(revenueVerdict(30_000_000_000, 32_000_000_000)).toEqual({ kind: 'miss', label: 'Missed by $2B' });
+    expect(revenueVerdict(11_920_000_000, 11_900_000_000).kind).toBe('inline');
   });
 });
 
@@ -148,5 +194,11 @@ describe('cleaning server rows', () => {
     expect(cleanSources([{ id: 'fed', name: 'Federal Reserve', kind: 'institution', status: 'ok', count: 3 }, { id: 'old', name: 'Old', status: 'error' }, { id: 'bad', name: 'Bad', status: 'weird' }])).toEqual([{ id: 'fed', name: 'Federal Reserve', kind: 'institution', status: 'ok', count: 3 }, { id: 'old', name: 'Old', kind: 'news', status: 'error', count: 0 }]);
     const events = cleanEvents([{ symbol: ' aapl ', date: '2026-11-25', epsEstimate: 'bad', hour: 7 }, { symbol: '', date: '2026-11-25' }, { symbol: 'X' }, null]);
     expect(events).toEqual([{ symbol: 'AAPL', date: '2026-11-25', epsEstimate: null }]);
+    const full = cleanEvents([
+      { symbol: 'nvda', date: '2026-11-25', epsEstimate: 0.89, hour: ' AMC ', quarter: 3, year: 2026, epsActual: 0.96, revenueEstimate: 32e9, revenueActual: 35.1e9 },
+      { symbol: 'B', date: '2026-11-25', epsEstimate: null, hour: 'later', quarter: 9, year: 'x', epsActual: null, revenueEstimate: NaN, revenueActual: Infinity },
+    ]);
+    expect(full[0]).toEqual({ symbol: 'NVDA', date: '2026-11-25', epsEstimate: 0.89, hour: 'amc', quarter: 3, year: 2026, epsActual: 0.96, revenueEstimate: 32e9, revenueActual: 35.1e9 });
+    expect(full[1]).toEqual({ symbol: 'B', date: '2026-11-25', epsEstimate: null });
   });
 });

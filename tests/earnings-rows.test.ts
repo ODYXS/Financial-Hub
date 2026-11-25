@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import type { EarningsEvent } from '../src/lib/apiTypes';
 import { missingSymbols, readAnswer } from '../src/features/dashboard/data/useNames';
 import { chunk } from '../src/features/dashboard/data/useLiveQuotes';
-import { PAGE_SIZE, rowSymbols, visibleEvents } from '../src/features/newsletter/earningsRows';
+import { PAGE_SIZE, filterEstimate, rowSymbols, visibleEvents } from '../src/features/newsletter/earningsRows';
+import { groupByDate } from '../src/features/newsletter/newsletterMath';
 
 const ev = (symbol: string, date = '2026-11-30'): EarningsEvent => ({ symbol, date, epsEstimate: null });
 const many = (n: number): EarningsEvent[] => Array.from({ length: n }, (_, i) => ev(`T${String(i).padStart(3, '0')}`));
@@ -26,6 +27,42 @@ describe('visibleEvents', () => {
     const events = [ev('ZZ', '2026-12-02'), ev('BB', '2026-11-30'), ev('AA', '2026-11-30'), ...many(30)];
     expect(visibleEvents(events, 'market', 0).shown.slice(0, 2).map((e) => e.symbol)).toEqual(['AA', 'BB']);
     expect(visibleEvents(events, 'market', 0).shown).toHaveLength(25);
+  });
+});
+
+describe('day order and paging with day headers', () => {
+  const est = (symbol: string, date: string, epsEstimate: number | null): EarningsEvent => ({ symbol, date, epsEstimate });
+  it('puts companies with an estimate first inside each day, then by ticker', () => {
+    const g = groupByDate([est('AAA', '2026-11-26', null), est('ZZZ', '2026-11-26', 1.2), est('MMM', '2026-11-26', -0.3), est('BBB', '2026-11-25', null)]);
+    expect(g.map((d) => d.date)).toEqual(['2026-11-25', '2026-11-26']);
+    expect(g[1].events.map((e) => e.symbol)).toEqual(['MMM', 'ZZZ', 'AAA']);
+  });
+  it('cuts pages in that order, so a day header only ever lists rows of its own day and the names asked for are the rows on screen', () => {
+    const events = [...Array.from({ length: 20 }, (_, i) => est(`A${String(i).padStart(2, '0')}`, '2026-11-26', null)), ...Array.from({ length: 10 }, (_, i) => est(`B${String(i).padStart(2, '0')}`, '2026-11-26', 1)), est('C00', '2026-11-27', 2)];
+    const first = visibleEvents(events, 'market', 1);
+    expect(first.shown).toHaveLength(25);
+    expect(first.shown.slice(0, 10).every((e) => e.epsEstimate !== null)).toBe(true); // estimates lead the day
+    const groups = groupByDate(first.shown);
+    expect(groups).toHaveLength(1); // the second day is entirely on the next page
+    expect(first.hidden).toBe(6);
+    const all = visibleEvents(events, 'market', 2);
+    expect(groupByDate(all.shown).map((g) => [g.date, g.events.length])).toEqual([['2026-11-26', 30], ['2026-11-27', 1]]);
+    expect(rowSymbols(first.shown)).toHaveLength(25);
+  });
+});
+
+describe('filterEstimate', () => {
+  const events: EarningsEvent[] = [{ symbol: 'A', date: '2026-11-26', epsEstimate: 1 }, { symbol: 'B', date: '2026-11-26', epsEstimate: null }, { symbol: 'C', date: '2026-11-26', epsEstimate: 0 }, { symbol: 'D', date: '2026-11-26', epsEstimate: -1 }];
+  it('keeps rows with an estimate (zero and negative count) and says how many it left out', () => {
+    const r = filterEstimate(events, true);
+    expect(r.listed.map((e) => e.symbol)).toEqual(['A', 'C', 'D']);
+    expect(r.skipped).toBe(1);
+  });
+  it('off keeps everything and hides nothing', () => {
+    expect(filterEstimate(events, false)).toEqual({ listed: events, skipped: 0 });
+  });
+  it('when nothing has an estimate the list is empty and the count is the whole list', () => {
+    expect(filterEstimate([ev('X'), ev('Y')], true)).toEqual({ listed: [], skipped: 2 });
   });
 });
 

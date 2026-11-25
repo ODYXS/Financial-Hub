@@ -1,7 +1,7 @@
 // GET /api/earnings?symbols=AAPL,MSFT&scope=mine|market&from=YYYY-MM-DD&to=YYYY-MM-DD -> { status, events, from, to, asOf }.
 // Finnhub /calendar/earnings. Note: Finnhub's free calendar is US-centric, so EU symbols will rarely have events.
 // No FINNHUB_API_KEY => status 'unconfigured' with no events (still HTTP 200). The raw calendar per (from, to) is cached
-// 6 h and filtered afterwards, so all users share it.
+// 6 h and filtered afterwards, so all users share it. The cache key carries a shape version (v2: hour normalised, quarter, year, actuals, revenue).
 import { cached, TTL } from '../_lib/cache';
 import { errorJson, json } from '../_lib/http';
 import { finnhubProvider } from '../_lib/providers/finnhub';
@@ -54,7 +54,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const asOf = new Date().toISOString();
   if (!env.FINNHUB_API_KEY) return json({ status: 'unconfigured', events: [], from, to, asOf }, SHORT_TTL);
   try {
-    const all = await cached<EarningsEvent[]>(env, `earnings:${from}:${to}`, TTL.earnings, () => finnhubProvider(env).getEarnings!(from, to));
+    const all = await cached<EarningsEvent[]>(env, `earnings:v2:${from}:${to}`, TTL.earnings, () => finnhubProvider(env).getEarnings!(from, to));
     const wanted = new Set(symbols.map(norm));
     const events = (scope === 'mine' ? all.filter((e) => wanted.has(norm(e.symbol))) : [...all])
       .sort((a, b) => a.date.localeCompare(b.date) || a.symbol.localeCompare(b.symbol))

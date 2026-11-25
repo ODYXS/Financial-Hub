@@ -1,0 +1,12 @@
+{
+  "earningsCalendar": [
+    { "symbol": "AAPL", "date": "2026-11-25", "hour": "amc", "year": 2026, "quarter": 4, "epsEstimate": 1.93, "epsActual": null, "revenueEstimate": 124500000000, "revenueActual": null },
+    { "symbol": "NVDA", "date": "2026-11-25", "hour": "bmo", "year": 2026, "quarter": 3, "epsEstimate": 0.89, "epsActual": 0.96, "revenueEstimate": 32000000000, "revenueActual": 35100000000 },
+    { "symbol": "WMT", "date": "2026-11-25", "hour": "dmh", "year": 2026, "quarter": 3, "epsEstimate": -0.35, "epsActual": null, "revenueEstimate": null, "revenueActual": null },
+    { "symbol": "SMLC", "date": "2026-11-26", "year": 2026, "quarter": 3, "epsEstimate": null, "epsActual": null, "revenueEstimate": 41200000, "revenueActual": null },
+    { "symbol": "ODD1", "date": "2026-11-26", "hour": "", "year": null, "quarter": null, "epsEstimate": null, "epsActual": null, "revenueEstimate": null, "revenueActual": null },
+    { "symbol": "ODD2", "date": "2026-11-27", "hour": "tomorrow", "year": 2026, "quarter": 7, "epsEstimate": 0.1, "epsActual": 0.1, "revenueEstimate": "n/a", "revenueActual": 0 },
+    { "symbol": "BAD1", "date": "2026-11-27", "hour": " AMC ", "year": 20260, "quarter": 2.5, "epsEstimate": "0.5", "epsActual": "x", "revenueEstimate": null, "revenueActual": null },
+    { "date": "2026-11-27", "epsEstimate": 1 }
+  ]
+}

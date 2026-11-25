@@ -1,16 +1,17 @@
 // Proves GET /api/earnings: strict validation, unconfigured mode, scope filtering, window clamp, shared cache and no leaks.
 // The Finnhub calendar payload is hand-written from its documented shape (no key was available to record a real one).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import sample from './fixtures/finnhub-earnings-sample.json?raw';
 import { onRequestGet as earnings } from '../functions/api/earnings';
 import { clearMemoryCache } from '../functions/_lib/cache';
 import { clearRateLimit } from '../functions/_lib/ratelimit';
-import type { Env } from '../functions/_lib/types';
+import type { EarningsEvent, Env } from '../functions/_lib/types';
 
 const KEY = 'sekret-finnhub-key';
 const env: Env = { FINNHUB_API_KEY: KEY };
 const call = (path: string, e: Env = env) => earnings({ request: new Request(`https://hub.test${path}`), env: e } as unknown as Parameters<typeof earnings>[0]) as Promise<Response>;
 const calendar = (rows: Record<string, unknown>[]) => new Response(JSON.stringify({ earningsCalendar: rows }));
-type Body = { status: string; events: { symbol: string; date: string; epsEstimate: number | null; hour?: string }[]; from: string; to: string; asOf: string };
+type Body = { status: string; events: EarningsEvent[]; from: string; to: string; asOf: string };
 
 beforeEach(() => {
   clearMemoryCache();
@@ -107,5 +108,30 @@ describe('GET /api/earnings', () => {
     const text = await res.text();
     expect(res.status).toBe(502);
     for (const bad of [KEY, 'finnhub.io', 'upstream says', 'https://']) expect(text).not.toContain(bad);
+  });
+});
+
+describe('GET /api/earnings fields (hand-written fixture from the Finnhub schema)', () => {
+  const run = async () => {
+    vi.stubGlobal('fetch', async () => new Response(sample));
+    return ((await (await call('/api/earnings?scope=market&from=2026-11-25&to=2026-11-30')).json()) as Body).events;
+  };
+  const by = (events: EarningsEvent[], symbol: string) => events.find((e) => e.symbol === symbol);
+
+  it('keeps quarter, year, actuals and revenue as finite numbers and drops the rest', async () => {
+    const events = await run();
+    expect(events).toHaveLength(7); // the row without a symbol is dropped
+    expect(by(events, 'NVDA')).toEqual({ symbol: 'NVDA', date: '2026-11-25', epsEstimate: 0.89, hour: 'bmo', quarter: 3, year: 2026, epsActual: 0.96, revenueEstimate: 32000000000, revenueActual: 35100000000 });
+    expect(by(events, 'AAPL')).toEqual({ symbol: 'AAPL', date: '2026-11-25', epsEstimate: 1.93, hour: 'amc', quarter: 4, year: 2026, revenueEstimate: 124500000000 });
+    expect(by(events, 'WMT')).toMatchObject({ epsEstimate: -0.35, hour: 'dmh' });
+    expect(by(events, 'SMLC')).toEqual({ symbol: 'SMLC', date: '2026-11-26', epsEstimate: null, quarter: 3, year: 2026, revenueEstimate: 41200000 }); // only a revenue estimate, no hour
+  });
+
+  it('normalises hour and never emits null, NaN or out-of-range values', async () => {
+    const events = await run();
+    expect(by(events, 'ODD1')).toEqual({ symbol: 'ODD1', date: '2026-11-26', epsEstimate: null }); // empty hour, null year and quarter
+    expect(by(events, 'ODD2')).toEqual({ symbol: 'ODD2', date: '2026-11-27', epsEstimate: 0.1, epsActual: 0.1, year: 2026, revenueActual: 0 }); // unknown hour, quarter 7 and "n/a" dropped; a real 0 kept
+    expect(by(events, 'BAD1')).toEqual({ symbol: 'BAD1', date: '2026-11-27', epsEstimate: 0.5, hour: 'amc' }); // " AMC " trimmed and lowered; year 20260, quarter 2.5 and "x" dropped
+    for (const e of events) for (const k of ['quarter', 'year', 'epsActual', 'revenueEstimate', 'revenueActual'] as const) expect(e[k] === undefined || Number.isFinite(e[k])).toBe(true);
   });
 });

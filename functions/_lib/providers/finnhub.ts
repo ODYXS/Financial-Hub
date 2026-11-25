@@ -1,7 +1,7 @@
 // Finnhub (US). UNTESTED against the live API: no key was available, shapes follow its documentation.
 // The key goes in the X-Finnhub-Token header, never in the URL. Free tier is documented as 60 calls/min, US stocks (unverified).
 import { ProviderError, fetchJson } from '../backoff';
-import type { BasicFinancials, EarningsEvent, Env, MarketDataProvider, NewsItem, Quote } from '../types';
+import type { BasicFinancials, EarningsEvent, EarningsHour, Env, MarketDataProvider, NewsItem, Quote } from '../types';
 import { isoFromUnix, num, perSymbol } from './util';
 
 const BASE = 'https://finnhub.io/api/v1';
@@ -19,6 +19,29 @@ export const parseFinnhubQuote = (symbol: string, body: unknown): Quote => {
   const change = num(q.d) ?? (prev === null ? 0 : price - prev);
   const changePct = num(q.dp) ?? (prev ? (change / prev) * 100 : 0);
   return { symbol, price, change, changePct, currency: 'USD', asOf: isoFromUnix(t), source: 'finnhub' };
+};
+
+const HOURS: readonly string[] = ['bmo', 'amc', 'dmh'];
+const intIn = (v: unknown, min: number, max: number): number | undefined => {
+  const n = num(v);
+  return n !== null && Number.isInteger(n) && n >= min && n <= max ? n : undefined;
+};
+
+// One row of the calendar. A missing symbol or date drops the row; every other field is optional and a null, NaN or odd value is left out.
+export const parseEarningsRow = (e: Record<string, unknown>): EarningsEvent[] => {
+  if (typeof e?.symbol !== 'string' || typeof e.date !== 'string') return [];
+  const hour = typeof e.hour === 'string' ? e.hour.trim().toLowerCase() : '';
+  const [epsActual, revenueEstimate, revenueActual] = [num(e.epsActual), num(e.revenueEstimate), num(e.revenueActual)];
+  const [quarter, year] = [intIn(e.quarter, 1, 4), intIn(e.year, 1900, 2200)];
+  return [{
+    symbol: e.symbol, date: e.date, epsEstimate: num(e.epsEstimate),
+    ...(HOURS.includes(hour) ? { hour: hour as EarningsHour } : {}),
+    ...(quarter !== undefined ? { quarter } : {}),
+    ...(year !== undefined ? { year } : {}),
+    ...(epsActual !== null ? { epsActual } : {}),
+    ...(revenueEstimate !== null ? { revenueEstimate } : {}),
+    ...(revenueActual !== null ? { revenueActual } : {}),
+  }];
 };
 
 export const finnhubProvider = (env: Env): MarketDataProvider => {
@@ -46,11 +69,7 @@ export const finnhubProvider = (env: Env): MarketDataProvider => {
       const calls = symbols?.length ? symbols.map((s) => ({ from, to, symbol: toFinnhub(s) })) : [{ from, to }];
       const pages = await Promise.all(calls.map((p) => get('/calendar/earnings', p)));
       return pages.flatMap((page) =>
-        ((page as { earningsCalendar?: Record<string, unknown>[] })?.earningsCalendar ?? []).flatMap((e) =>
-          typeof e.symbol === 'string' && typeof e.date === 'string'
-            ? [{ symbol: e.symbol, date: e.date, epsEstimate: num(e.epsEstimate), hour: typeof e.hour === 'string' && e.hour ? e.hour : undefined }]
-            : [],
-        ),
+        ((page as { earningsCalendar?: Record<string, unknown>[] })?.earningsCalendar ?? []).flatMap(parseEarningsRow),
       );
     },
   };

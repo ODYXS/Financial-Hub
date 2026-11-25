@@ -29,11 +29,20 @@ export type NewsItem = {
   summary?: string;
 };
 
+// Finnhub's `hour`: bmo before market open, amc after market close, dmh during market hours. Anything else is left out.
+export type EarningsHour = 'bmo' | 'amc' | 'dmh';
+
+// EPS and revenue are Finnhub's adjusted (non-GAAP) figures. Optional fields are absent, never null, when Finnhub has no value.
 export type EarningsEvent = {
   symbol: string;
   date: string;
   epsEstimate: number | null;
-  hour?: string;
+  hour?: EarningsHour;
+  quarter?: number; // 1 to 4
+  year?: number;
+  epsActual?: number; // only once the company has reported
+  revenueEstimate?: number; // unit not stated by Finnhub, see README
+  revenueActual?: number;
 };
 
 export type FxRates = {

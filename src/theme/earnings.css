@@ -1,15 +1,67 @@
-/* ODYXS earnings rows: ticker, company name and sector pill in the first column, "show more" under long lists. Builds on newsletter.css
-   (.nl-erow) and dashboard.css (.dash-badge, .dash-bone, .dash-name). Tokens only; no motion of its own (the loading bone already stops
-   shimmering under prefers-reduced-motion). Every flex and grid child has min-width:0 so nothing scrolls sideways at 360px. */
+/* ODYXS earnings: the title row with its "?", day headers, one block per company (name, ticker, sector pill, a labelled details list), the
+   "only with an estimate" switch and "show more". Builds on newsletter.css (.nl-day), dashboard.css (.dash-badge, .dash-bone, .dash-muted) and
+   cookies.css (.cc-sw). Tokens only; no motion of its own (the loading bone already stops shimmering under prefers-reduced-motion).
+   Phone first: each company is a card-like block, label and value in two columns. From 720px: hairline rows, the details in four aligned
+   columns (Reports, Quarter, EPS, Revenue), the "actual" values on a second line under their estimate. Every flex and grid child has
+   min-width:0 so nothing scrolls sideways at 360px. */
 
-.nl-co{display:grid;gap:var(--sp-1);min-width:0}
-.nl-co .nl-sym{flex-wrap:nowrap;min-width:0}
-.nl-co .nl-sym>b,.nl-co .nl-yours{flex:none}
-.nl-sector{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nl-name{min-height:1.4em;line-height:1.4;min-width:0}   /* the slot is always there, so rows with and without a name keep the same height */
-.nl-name .dash-bone{margin-top:var(--sp-1);height:var(--sp-3)}
+.nl-title-row{display:flex;align-items:center;gap:var(--sp-2);min-width:0}
+
+/* the switch row: switch, its label, and under them the count of what is hidden */
+.nl-filter{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:var(--sp-1) var(--sp-3);padding-inline:var(--sp-3)}
+.nl-filter label{font-size:.9rem;font-weight:var(--w-semibold);cursor:pointer}
+.nl-hidden{grid-column:2;font-variant-numeric:tabular-nums}
+.nl-hidden:empty{display:none}
+
+/* a day: header with the number of reports; the card gap plus this margin make the --sp-5 between sections */
+.nl-day{display:grid;gap:var(--sp-2);margin-top:var(--sp-2)}
+.nl-day-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--sp-1) var(--sp-3);padding-inline:var(--sp-1)}
+.nl-day-h{margin:0;color:var(--ink);font-size:1rem;font-weight:var(--w-semibold);letter-spacing:-.01em}
+.nl-day-n{font-size:.82rem;font-variant-numeric:tabular-nums}
+.nl-erows{margin:0;padding:0;list-style:none;display:grid;gap:var(--sp-2)}
+
+/* one company */
+.nl-erow{min-width:0;display:grid;gap:var(--sp-3);padding:var(--tile-pad);border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow)}
+.nl-erow>*{min-width:0}
+.nl-co{display:grid;gap:var(--sp-2);align-content:start}
+.nl-id{line-height:1.35;overflow-wrap:anywhere}
+.nl-name{font-size:1.02rem;font-weight:var(--w-semibold);letter-spacing:-.01em}
+.nl-tick{margin-inline-start:var(--sp-2);color:var(--muted);font-size:.86rem;font-weight:var(--w-medium);letter-spacing:.04em}
+.nl-id .dash-bone{display:inline-block;width:5rem;margin-inline-start:var(--sp-2);vertical-align:middle}
+.nl-tags{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-2)}
+.nl-yours{color:var(--accent)}
+.nl-sector{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* details: <dl> of label / value pairs. Phones: the pairs share one two-column grid, so the values line up inside the block. */
+.nl-facts{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:baseline;gap:var(--sp-2) var(--sp-4)}
+.nl-f{display:contents}
+.nl-f dt{color:var(--muted);font-size:.78rem;font-weight:var(--w-medium);letter-spacing:.06em;text-transform:uppercase}
+.nl-f dd{margin:0;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--sp-1) var(--sp-2);font-weight:var(--w-semibold);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.nl-none{color:var(--muted);font-weight:var(--w-regular)}
+.nl-sub{color:var(--muted);font-size:.82rem;font-weight:var(--w-regular)}
+
+/* Beat / Missed / In line against the estimate: colour, an arrow or equals sign and the words */
+.nl-res{display:inline-flex;align-items:center;gap:var(--sp-1);padding:0 var(--sp-2);border-radius:var(--r-pill);font-size:.78rem;font-weight:var(--w-semibold);white-space:nowrap}
+.nl-res svg{width:var(--ic-sm);height:var(--ic-sm);flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.nl-res.beat{color:var(--gain);background:var(--gain-bg)}
+.nl-res.miss{color:var(--loss);background:var(--loss-bg)}
+.nl-res.inline{color:var(--muted);box-shadow:inset 0 0 0 var(--bw) var(--hair)}
+
 .nl-more{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2) var(--sp-4);padding-top:var(--sp-2)}
 .nl-more>*{min-width:0}
-@media (min-width:600px){
-  .nl-erow{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.2fr)}
+
+/* the "?" popover (portalled to <body>): a short list */
+.po .nl-help{padding-inline-start:var(--sp-4);display:grid;gap:var(--sp-2)}
+
+@media (min-width:720px){
+  .nl-erows{gap:0}
+  .nl-erow{grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);align-items:start;gap:var(--sp-4);padding:var(--sp-3) var(--sp-2);border-radius:0;background:none;box-shadow:none;border-top:var(--bw) solid var(--hair)}
+  .nl-facts{grid-template-columns:repeat(4,minmax(0,1fr));align-items:start}
+  .nl-f{display:grid;gap:var(--sp-1);align-content:start}
+  .nl-f[data-f="reports"]{grid-column:1}
+  .nl-f[data-f="quarter"]{grid-column:2}
+  .nl-f[data-f="eps"]{grid-column:3}
+  .nl-f[data-f="rev"]{grid-column:4}
+  .nl-f[data-f="eps-actual"]{grid-column:3;grid-row:2}
+  .nl-f[data-f="rev-actual"]{grid-column:4;grid-row:2}
 }

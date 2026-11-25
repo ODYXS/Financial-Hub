@@ -64,7 +64,20 @@ export type DigestSource = { id: string; name: string; kind: DigestSourceKind; s
 export type DigestResponse = { cards: DigestCard[]; sources: DigestSource[]; asOf: string };
 
 // /api/earnings: US-centric calendar. 'unconfigured' means the server has no market-data key yet.
-export type EarningsEvent = { symbol: string; date: string; epsEstimate: number | null; hour?: string }; // date is YYYY-MM-DD
+// date is YYYY-MM-DD. hour: bmo before market open, amc after close, dmh during market hours. EPS and revenue are adjusted (non-GAAP);
+// the optional fields are absent when Finnhub has no value. Revenue unit is unverified (see README).
+export type EarningsHour = 'bmo' | 'amc' | 'dmh';
+export type EarningsEvent = {
+  symbol: string;
+  date: string;
+  epsEstimate: number | null;
+  hour?: EarningsHour;
+  quarter?: number;
+  year?: number;
+  epsActual?: number;
+  revenueEstimate?: number;
+  revenueActual?: number;
+};
 
 export type EarningsResponse = { status: 'ok' | 'unconfigured'; events: EarningsEvent[]; from: string; to: string; asOf: string };
 
