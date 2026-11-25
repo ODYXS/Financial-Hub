@@ -1,7 +1,8 @@
-// Digest tab view: headline cards, category chips (All, Markets, Economy, ...) with counts, a sources line (live and failing sources only), and loading / error / empty states, plus
+// Digest tab view: an optional pinned Grok section, headline cards, category chips (All, Markets, Economy, ...) with counts, a sources line (live and failing sources only), and loading / error / empty states, plus
 // Ask AI (useAsk sends the newest loaded headlines as context). Only Grok summaries and Ask AI answers are called AI-generated; every
 // other source's summary is the publisher's own text.
 import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Pill } from '../../components/Pill';
 import type { DigestCard, DigestResponse } from '../../lib/apiTypes';
 import { safeHttpUrl } from '../dashboard/dashboardMath';
@@ -13,7 +14,8 @@ import { absoluteTime, categoryChips, filterCards, headlineMix, newestFirst, rel
 import { useAsk } from './useAsk';
 import type { FeedStatus } from './useDigest';
 
-type DigestViewProps = { status: FeedStatus; data: DigestResponse | null; onRetry: () => void; onRefresh: () => void; now?: number };
+// grok: the pinned Grok section (GrokSection), above the news and the chips whatever the digest status
+type DigestViewProps = { status: FeedStatus; data: DigestResponse | null; onRetry: () => void; onRefresh: () => void; now?: number; grok?: ReactNode };
 
 const Stamp = ({ iso, now }: { iso: string; now: number }) => {
   const abs = absoluteTime(iso);
@@ -47,7 +49,7 @@ const FeedCard = ({ card, now }: { card: DigestCard; now: number }) => {
   );
 };
 
-export const DigestView = ({ status, data, onRetry, onRefresh, now = Date.now() }: DigestViewProps) => {
+export const DigestView = ({ status, data, onRetry, onRefresh, now = Date.now(), grok }: DigestViewProps) => {
   const [filter, setFilter] = useState<string>('all');
   const cards = useMemo(() => newestFirst(data?.cards ?? []), [data]);
   const counts = useMemo(() => sourceCounts(cards), [cards]);
@@ -77,6 +79,7 @@ export const DigestView = ({ status, data, onRetry, onRefresh, now = Date.now() 
         Headlines and summaries are for information only. Not financial advice.
       </p>
       <AskPreview entries={ai.entries} openId={ai.openId} onToggle={ai.toggle} onRetry={ai.retry} />
+      {grok}
 
       {status === 'loading' && (
         <ul className="nl-feed" role="status" aria-busy="true" aria-label="Loading headlines">
@@ -105,7 +108,6 @@ export const DigestView = ({ status, data, onRetry, onRefresh, now = Date.now() 
             <p className="dash-empty-line">{noneLive ? 'No sources are connected yet. Headlines will appear here once they are.' : 'No headlines right now. Check back soon.'}</p>
           ) : (
             <>
-              {/* a pinned section (the Grok summary) goes here, above the chips and the cards */}
               {chips.length > 2 && <LiquidTabs kind="radio" label="Filter by category" items={items} value={active} onChange={setFilter} layout="wrap" className={`nl-cats nl-cats-${chips.length}`} />}
               <ul className="nl-feed">{shown.map((c) => <FeedCard key={c.id} card={c} now={now} />)}</ul>
             </>

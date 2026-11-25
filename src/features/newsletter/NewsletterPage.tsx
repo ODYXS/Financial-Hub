@@ -1,11 +1,15 @@
 // /newsletter: wires the real data hooks into the views. Public page; the user's tickers are read only when signed in (useOwnedRows
 // does nothing signed out) and only while the Earnings tab is open.
 import { useMemo, useState } from 'react';
+import { isAuthConfigured } from '../../lib/supabase';
 import { useAuth } from '../auth/useAuth';
 import { useCompanyInfo } from '../dashboard/data/useNames';
 import { usePositions } from '../dashboard/data/usePositions';
 import { useWatchlist } from '../dashboard/data/useWatchlist';
 import { DigestView } from './DigestView';
+import { GrokSection } from './GrokSection';
+import { isOwner } from './grokData';
+import { useGrokBriefs } from './useGrokBriefs';
 import { EarningsView } from './EarningsView';
 import { earningsTickers, windowRange } from './newsletterMath';
 import type { EarningsWindow } from './newsletterMath';
@@ -16,9 +20,17 @@ import type { EarningsScope } from './useEarnings';
 
 const MAX_SYMBOLS = 40; // keeps the request URL short; the calendar is a filter, not an export
 
+// the owner controls need Supabase and the owner's sign-in; the database policy is the real guard
+const GrokBlock = () => {
+  const { status, user } = useAuth();
+  const { briefs, failed, publish, remove } = useGrokBriefs();
+  const owner = isAuthConfigured && status === 'signed-in' && isOwner(user?.email);
+  return <GrokSection briefs={briefs} failed={failed} owner={owner} onPublish={publish} onDelete={remove} />;
+};
+
 const DigestTab = () => {
   const { status, data, refresh } = useDigest();
-  return <DigestView status={status} data={data} onRetry={refresh} onRefresh={refresh} />;
+  return <DigestView status={status} data={data} onRetry={refresh} onRefresh={refresh} grok={<GrokBlock />} />;
 };
 
 const EarningsTab = () => {

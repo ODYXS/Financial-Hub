@@ -13,13 +13,14 @@ Routes: `/` (Discover), `/dashboard` (needs sign-in), `/savings`, `/newsletter`,
 5. [Free-tier limits](#free-tier-limits)
 6. [Caching](#caching)
 7. [Newsletter data sources](#newsletter-data-sources)
-8. [Ask AI](#ask-ai)
-9. [Deployment (Cloudflare Workers)](#deployment-cloudflare-workers)
-10. [Supabase setup](#supabase-setup)
-11. [Ongoing maintenance](#ongoing-maintenance)
-12. [Known limitations](#known-limitations)
-13. [Design kit](#design-kit)
-14. [Brand and logo](#brand-and-logo)
+8. [Grok brief](#grok-brief)
+9. [Ask AI](#ask-ai)
+10. [Deployment (Cloudflare Workers)](#deployment-cloudflare-workers)
+11. [Supabase setup](#supabase-setup)
+12. [Ongoing maintenance](#ongoing-maintenance)
+13. [Known limitations](#known-limitations)
+14. [Design kit](#design-kit)
+15. [Brand and logo](#brand-and-logo)
 
 ## Stack
 
@@ -266,6 +267,28 @@ Accepted field names: `title` or `headline` (required); `summary`, `text` or `bo
 
 Checking a feed: open `/api/digest` and read `sources`. A source stuck on `error` means its URL changed or the host blocks servers. Re-check with `curl -A "FinancialHub/1.0" -sS -D - <url> | head` (expect 200 and a body starting with `<rss` or `<feed`), then fix the URL through its env variable. A fix shows after up to 30 min because of the cache.
 
+## Grok brief
+
+The owner's Grok bot runs inside the Grok app: it has no API and no web address to read. So the owner **pastes the bot's output into the site**, and the newsletter shows it in its own "Grok" section above the news (above the category chips, not affected by them). Everyone can read it; only the owner can publish. This is separate from the optional `GROK_DIGEST_URL` feed above, which stays as it was.
+
+**What visitors see.** On the Digest tab, a "Grok" panel with the badge "AI-written, posted by the site owner": the latest brief (title, "Posted ...", its items with a muted summary and a "Read more" link for safe links), the line "AI-generated. Informational only. Not financial advice.", and, only if they exist, up to five "Earlier briefs" in a one-open accordion. With no brief (or when Supabase is not set up, or the read fails) visitors see nothing at all and no error.
+
+**How the owner publishes.** Sign in with the owner's Google account (the address in `src/features/discover/profile.ts`, shown by `contactEmail()`), open `/newsletter` and press "Post a Grok brief" at the top of the Grok panel. Paste the bot's output, optionally type a title, check the live preview (the items exactly as visitors will see them, with an item count), then Publish. A signed-in user who is not the owner sees no button. Reading is in memory only (no local storage); a publish or delete refetches.
+
+**Formats the parser accepts** (`src/features/newsletter/grokBrief.ts`, pure and tested in `tests/grok-brief.test.ts`):
+
+- JSON: a bare array or `{ "title": "...", "items": [...] }`, items with `title` or `headline`, `summary`, `text` or `body`, and `url` or `link`; a ```json fence around it is fine. Broken JSON is read as text.
+- A chat answer as plain text or markdown: bullets (`-`, `*`, a bullet character), numbered lists (`1.`, `2)`), or paragraphs separated by blank lines. The first line of an item is its title, the rest its summary; `**Title**: text` splits at the bold part; `#` headings and bold-only lines can head an item or a section. A markdown link `[text](url)` or a bare URL in an item becomes its "Read more" link and leaves the text (a link that only says "Source" or "Read more" disappears). A leading heading, or a line ending with a colon, over a list becomes the brief title; intro and closing chatter outside the list is dropped. Anything it cannot split becomes one item.
+- Limits: at most 20 items, 8000 characters pasted, item titles 200 characters (a longer title ends at a sentence or word and the rest moves to the summary), summaries 600, a brief title 120. Links must be http or https. Control and zero-width characters and markdown emphasis marks are stripped. Everything is shown as plain text, never HTML.
+
+**Who can write.** Row level security on `public.grok_briefs` (migration `0004_grok_briefs.sql`): `select` is open to `anon` and `authenticated`; `insert`, `update` and `delete` are allowed only to `authenticated` users whose token email equals the owner's address (`lower(auth.jwt() ->> 'email') = 'zadigcolin76@gmail.com'`). The database enforces this; the UI check (`isOwner` in `grokData.ts`, comparing with `contactEmail()` case-insensitively) only decides whether the buttons show. A refused write shows the fixed text "Only the site owner can publish." and never the database message. Sign-in is Google only, so the email in the token is verified; if you switch on the email-code or any password sign-in, keep email confirmation on so nobody can sign up with the owner's address unconfirmed.
+
+**Changing the owner.** Edit the address in `src/features/discover/profile.ts` (the Email link), and in the SQL editor re-create the three owner policies with the new address (copy them from `0004_grok_briefs.sql`; each is `drop policy if exists ...` then `create policy ...`, so re-running the file after editing the address is enough). `tests/grok-brief.test.ts` pins the address in the migration and in `isOwner`, so update it there too.
+
+**Deleting.** The owner sees "Delete" on the latest brief; a confirm dialog follows. To remove an older one, delete its row in the Supabase table editor (`grok_briefs`), or run `delete from public.grok_briefs where id = '...';`. Each brief also keeps the pasted `raw_text` (at most 8000 characters) in the table.
+
+**Seeing it without Supabase.** Run `npm run dev` and open `/dev/newsletter`: the Grok panel runs on fake briefs, with an owner/visitor toggle, a "none" option for the empty state, and a fake publish result (success or refused) for the dialog. It is development only and absent from the production build.
+
 ## Ask AI
 
 The newsletter page has an Ask AI button in the digest header and three answer cards under it (one open at a time). Typing a question and pressing Enter (or the send button), picking a suggestion, or opening a starter card sends `POST /api/ask` with `{ question, context }`: the question plus, once the digest has loaded, up to eight of its newest headlines (title and source only). The answer shows as plain text in a card, with the line "AI-generated. Informational only. Not financial advice." A new question aborts the one in flight, and a late answer to an older question is ignored. Nothing is stored, on the server or in the browser.
@@ -317,7 +340,7 @@ After deploying, open `/api/health`, `/api/digest` and `/api/recommendations?reg
 Sign-in is Google only for now: the email-code option is built but switched off by `EMAIL_LOGIN = false` in `src/features/auth/authErrors.ts`. Steps 5 to 8 below (email OTP, templates, code length, rate limits) are needed only when you switch it on, which also needs custom SMTP so the templates can be edited, and the Legal text in `LegalPage.tsx` set back to mention the code. Google sign-in runs through Supabase. Without the two `VITE_` variables the site still runs: the Sign in button opens a dialog that says sign-in is not set up yet (every action disabled) and `/dashboard` says sign-in is not configured. To see every state of the sign-in block without Supabase, run `npm run dev` and open `/dev/login` (fake handlers, the code `123456` works, development only and absent from the production build).
 
 1. Create a project at supabase.com.
-2. Run `supabase/migrations/0001_init.sql` in the SQL editor (or `supabase db push`). It creates three tables (`user_settings`, `portfolio_positions`, `watchlist_items`) with row level security on. Then run `supabase/migrations/0003_grants.sql`, which grants signed-in users access to the three tables (without it every request fails with "permission denied for table portfolio_positions", because newer Supabase projects do not grant API access to new tables by default; row level security still limits each user to their own rows). Then run `supabase/migrations/0002_currencies.sql`, which widens the `user_settings.currency` check from 5 to the 15 supported currencies (run it on existing projects too; without it, saving one of the ten new currencies fails and the choice only stays in the browser).
+2. Run `supabase/migrations/0001_init.sql` in the SQL editor (or `supabase db push`). It creates three tables (`user_settings`, `portfolio_positions`, `watchlist_items`) with row level security on. Then run `supabase/migrations/0003_grants.sql`, which grants signed-in users access to the three tables (without it every request fails with "permission denied for table portfolio_positions", because newer Supabase projects do not grant API access to new tables by default; row level security still limits each user to their own rows). Then run `supabase/migrations/0002_currencies.sql`, which widens the `user_settings.currency` check from 5 to the 15 supported currencies (run it on existing projects too; without it, saving one of the ten new currencies fails and the choice only stays in the browser). Then run `supabase/migrations/0004_grok_briefs.sql` **once** in the SQL editor: it creates the `grok_briefs` table for the newsletter's Grok section (row level security on; everyone can read, only the owner's email can insert, update or delete) and grants API access (select to `anon` and `authenticated`, writes to `authenticated`). Without it the Grok section stays hidden for visitors and the owner's Post button fails with a friendly error. It is safe to run more than once. See [Grok brief](#grok-brief).
 3. Enable Google: in Google Cloud Console create an OAuth client (type Web application). Its authorised redirect URI is the callback URL shown in the Supabase dashboard under Authentication, Providers, Google. Paste the client ID and secret into that provider page.
 4. In Supabase, Authentication, URL Configuration: set Site URL to your production domain and add redirect URLs `http://localhost:5173/dashboard` and `https://<your-production-domain>/dashboard`. These are for Google (and the link in the email templates); the code flow does not redirect.
 5. Enable the email code: Authentication, Sign In / Providers, Email. Keep the provider on and turn on **Enable email OTP** (wording varies by dashboard version; the setting is the one that sends a code instead of only a link). The block calls `signInWithOtp` with `shouldCreateUser: true`, so a new address creates an account, and `verifyOtp` with type `email`.

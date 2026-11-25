@@ -94,3 +94,39 @@
 .nl-ask-a{display:grid;gap:var(--sp-2);margin-bottom:var(--sp-3)}
 .nl-ask-a p{margin:0;font-size:.95rem;line-height:1.55}
 .nl-ask-err{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3)}
+
+/* Grok section: the owner's pasted brief, pinned above the news. A nested panel (r-in) with an accent hairline; the item tiles inside are
+   concentric with it. One column on phones, two from 640px of panel width (an odd last tile fills its row). Plain text only. */
+.nl-grok{container-type:inline-size;display:grid;gap:var(--sp-3);padding:var(--sp-3);border-radius:var(--r-in);background:color-mix(in oklab,var(--accent) 6%,var(--card));
+  box-shadow:var(--card-shadow),inset 0 0 0 var(--bw) color-mix(in oklab,var(--accent) 45%,transparent)}
+.nl-grok>*{min-width:0}
+.nl-grok-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3)}
+.nl-grok-act{margin-left:auto}
+.nl-grok-top{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--sp-3)}
+.nl-grok-meta{display:grid;gap:var(--sp-1);min-width:0}
+.nl-grok-h{margin:0;font-size:1.05rem;font-weight:var(--w-semibold);letter-spacing:-.01em;overflow-wrap:anywhere}
+.nl-grok-when{margin:0;font-size:.82rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.nl-grok-items{margin:0;padding:0;list-style:none;display:grid;gap:var(--sp-3)}
+.nl-grok-item{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-1);padding:var(--sp-3);border-radius:max(var(--r-sm),calc(var(--r-in) - var(--sp-3)));
+  background:color-mix(in oklab,var(--ink) 5%,transparent)}
+.nl-grok-t{font-weight:var(--w-semibold);letter-spacing:-.01em;overflow-wrap:anywhere}
+.nl-grok-s{margin:0;font-size:.92rem;overflow-wrap:anywhere}
+@container (min-width:640px){
+  .nl-grok-items{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nl-grok-items>:last-child:nth-child(odd){grid-column:1/-1}
+}
+.nl-grok-earlier{display:grid;gap:var(--sp-2)}
+.nl-grok-earlier .xc{--xc-r:max(var(--r-sm),calc(var(--r-in) - var(--sp-3)))}
+.nl-grok-sub{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--sp-1) var(--sp-3);margin:0;color:var(--muted);font-size:.78rem;font-weight:var(--w-medium);letter-spacing:.06em;text-transform:uppercase}
+.nl-grok-count{letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums}
+
+/* the owner's dialog: a roomy paste box and the live preview, which scrolls on its own when a brief is long */
+.dash-field textarea{width:100%;min-width:0;min-height:9rem;padding:var(--sp-3) var(--sp-4);border:0;border-radius:var(--r-in);font:inherit;font-size:16px;color:var(--ink);resize:vertical;
+  background:color-mix(in oklab,var(--room) 42%,transparent);
+  box-shadow:inset 0 var(--bw) 0 color-mix(in oklab,var(--edge) 60%,transparent),inset 0 0 0 var(--bw) var(--hair)}
+.dash-field textarea::placeholder{color:var(--muted)}
+.dash-field textarea[aria-invalid="true"]{background-color:var(--loss-bg);box-shadow:inset 0 0 0 var(--bw-strong) var(--loss)}
+.nl-grok-prev{container-type:inline-size;display:grid;gap:var(--sp-2);padding:var(--sp-3);border:var(--bw) solid var(--hair);border-radius:var(--r-in)}
+.nl-grok-prev>*{min-width:0}
+.nl-grok-scroll{max-height:min(40vh,320px);overflow:auto;overscroll-behavior:contain}
+.nl-grok-prev .nl-demo-note{margin:0}

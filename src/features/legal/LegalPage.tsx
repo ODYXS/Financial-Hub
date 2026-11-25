@@ -73,6 +73,10 @@ export const LegalPage = () => {
             card links back to the original page.
           </p>
           <p>
+            The Grok section at the top of the newsletter holds summaries written with Grok, an AI, that the site owner pastes in and posts by hand.
+            They are AI-generated, may contain errors, and are not financial advice. Anyone can read them; only the site owner can post or delete one.
+          </p>
+          <p>
             Data can be delayed, incomplete or wrong, and a source can fail or change without notice. Check the figures at the source before you act on them.
           </p>
           <p>
@@ -88,7 +92,7 @@ export const LegalPage = () => {
           <h2 id="infrastructure-h">4. Infrastructure</h2>
           <p>
             ODYXS is hosted on Cloudflare (Workers). Sign-in and saved data are handled by Supabase, with Google sign-in. Each account can
-            only read and write its own rows.
+            only read and write its own rows. The one exception is the Grok briefs table, which anyone can read and only the site owner can write.
           </p>
         </section>
 

@@ -11,6 +11,7 @@ export const SOURCES: DataSource[] = [
   { name: 'Yahoo Finance', use: 'A fallback for prices, and the source of price history.', status: 'An unofficial endpoint. It may change or stop without notice.' },
   { name: 'Frankfurter', use: 'Currency conversion, using the European Central Bank reference exchange rates.', status: 'Reference rates, not tradable prices.' },
   { name: 'Grok News Advisor', use: 'AI-generated news summaries, when it is connected.', status: 'AI summaries can be wrong.' },
+  { name: 'Grok (xAI)', use: 'The Grok section of the newsletter: owner-published summaries written with Grok, an AI, and posted by the site owner.', status: 'May contain errors. Not checked by anyone before it is posted.' },
   { name: 'Google Gemini API', use: 'Ask AI answers on the newsletter page. Your question and up to eight digest headlines are sent to it to write the answer.', status: 'Tried first, when the operator has set a key. AI answers can be wrong.' },
   { name: 'Groq', use: 'Ask AI answers when Gemini is unavailable. It receives the same question and headlines.', status: 'A fallback, used only when the operator has set a key. AI answers can be wrong.' },
   { name: 'Federal Reserve', use: 'Newsletter headlines, short summaries and links: the press releases from its public RSS feed.', status: 'A free feed. The text belongs to the publisher and each card links back to it.' },

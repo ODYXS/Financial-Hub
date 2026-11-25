@@ -1,11 +1,15 @@
 // Dev-only /dev/newsletter: the real views over hand-written FAKE data, with a state switcher (ready, loading, error, empty, unconfigured),
-// so the page can be inspected without the API. Tree-shaken from production; the marker below is what the build check greps for.
+// so the page can be inspected without the API. The Grok section runs on fake in-memory briefs, with an owner toggle and a fake publish result. Tree-shaken from production; the marker below is what the build check greps for.
 import { useState } from 'react';
+import type { MutationResult } from '../dashboard/data/useOwnedRows';
 import type { DigestCategory, DigestResponse, EarningsEvent, EarningsResponse } from '../../lib/apiTypes';
 import { localToday } from '../dashboard/dashboardMath';
 import { RadioGroup } from '../dashboard/RadioGroup';
 import { DigestView } from './DigestView';
 import { EarningsView } from './EarningsView';
+import { GrokSection } from './GrokSection';
+import type { GrokPayload } from './grokBrief';
+import type { GrokBriefRow } from './grokData';
 import type { EarningsWindow } from './newsletterMath';
 import { NewsletterView } from './NewsletterView';
 import type { EarningsScope } from './useEarnings';
@@ -20,6 +24,10 @@ const STATES = [
   { value: 'empty', label: 'empty' },
   { value: 'unconfigured', label: 'unconfigured' },
 ] as const;
+
+const OWNER = [{ value: 'off', label: 'visitor' }, { value: 'on', label: 'owner' }] as const;
+const BRIEFS = [{ value: 'some', label: 'some' }, { value: 'none', label: 'none' }] as const;
+const RESULTS = [{ value: 'ok', label: 'success' }, { value: 'refused', label: 'refused' }] as const;
 
 const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
 const day = (n: number) => localToday(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() + n));
@@ -54,6 +62,26 @@ const makeDigest = (): DigestResponse => ({
   ],
 });
 
+// fake Grok briefs, newest first; a function so the whole file can be dropped from production
+const makeBriefs = (): GrokBriefRow[] => [
+  { id: `${FAKE}-b1`, created_at: ago(3), title: 'Daily markets desk: what moved today', items: [
+    { title: 'Chipmakers lead a broad rally', summary: 'Semiconductor shares gained while bond yields eased. Valuation risk was flagged after the move.', url: 'https://example.com/chips' },
+    { title: 'Oil slips as stockpiles build', summary: 'Crude fell for a second session on a larger than expected inventory build.' },
+    { title: 'Euro area inflation cools to 2.1 percent', summary: 'A first estimate, which may be revised. Services prices stayed firm.', url: 'https://example.com/euro-inflation' },
+    { title: 'A very-long-unbroken-token-' + 'x'.repeat(70), summary: 'Long words wrap instead of pushing the page sideways.', url: 'javascript:alert(1)' },
+    { title: 'Bank earnings start next week' },
+  ] },
+  { id: `${FAKE}-b2`, created_at: ago(30), title: 'Yesterday: rates and the dollar', items: [
+    { title: 'Dollar steadies after jobs data', summary: 'The index finished flat as traders waited for the next policy meeting.' },
+    { title: 'Gold hits a one month high', summary: 'Safe-haven demand lifted prices.', url: 'https://example.com/gold' },
+  ] },
+  { id: `${FAKE}-b3`, created_at: ago(24 * 6), title: null, items: [{ title: 'Quiet session in Asia', summary: 'Most indices ended within half a percent.' }] },
+  { id: `${FAKE}-b4`, created_at: ago(24 * 40), title: 'Earlier in the autumn: bonds', items: [
+    { title: 'Ten year yields touch a six month low', summary: 'Rate-cut hopes pulled yields down across the curve.' },
+    { title: 'Corporate bond issuance picks up', summary: 'Several large issuers came to the market this week.' },
+  ] },
+];
+
 const makeEvents = (): EarningsEvent[] => [
   { symbol: 'NVDA', date: day(1), epsEstimate: 0.89, hour: 'amc' },
   { symbol: 'AAPL', date: day(1), epsEstimate: 1.62, hour: 'bmo' },
@@ -70,6 +98,24 @@ export const DevNewsletterPage = () => {
   const [DIGEST] = useState(makeDigest);
   const [EVENTS] = useState(makeEvents);
   const [state, setState] = useState<DevState>('ready');
+  const [owner, setOwner] = useState<'off' | 'on'>('off');
+  const [result, setResult] = useState<'ok' | 'refused'>('ok'); // what the fake publish and delete answer
+  const [grokOn, setGrokOn] = useState<'some' | 'none'>('some');
+  const [briefs, setBriefs] = useState(makeBriefs);
+  const wait = () => new Promise((r) => setTimeout(r, 300));
+  const publish = async (p: GrokPayload): Promise<MutationResult> => {
+    await wait();
+    if (result === 'refused') return { ok: false, message: 'Only the site owner can publish.' };
+    setBriefs((cur) => [{ id: `${FAKE}-new-${cur.length}-${Date.now()}`, created_at: new Date().toISOString(), title: p.title, items: p.items }, ...cur].slice(0, 6));
+    setGrokOn('some');
+    return { ok: true };
+  };
+  const remove = async (id: string): Promise<MutationResult> => {
+    await wait();
+    if (result === 'refused') return { ok: false, message: 'Only the site owner can delete.' };
+    setBriefs((cur) => cur.filter((b) => b.id !== id));
+    return { ok: true };
+  };
   const [scope, setScope] = useState<EarningsScope>('market');
   const [win, setWin] = useState<EarningsWindow>('two-weeks');
   const status = state === 'loading' ? 'loading' : state === 'error' ? 'error' : 'ready';
@@ -86,9 +132,15 @@ export const DevNewsletterPage = () => {
     <>
       <div className="dash nl">
         <div className="dash-ccy"><span className="dash-k">Dev state</span><RadioGroup label="Dev state" value={state} options={STATES} layout="wrap" onChange={setState} /></div>
+        <div className="dash-ccy"><span className="dash-k">Grok owner mode</span><RadioGroup label="Grok owner mode" value={owner} options={OWNER} onChange={setOwner} /></div>
+        <div className="dash-ccy"><span className="dash-k">Grok briefs</span><RadioGroup label="Grok briefs" value={grokOn} options={BRIEFS} onChange={setGrokOn} /></div>
+        <div className="dash-ccy"><span className="dash-k">Fake publish result</span><RadioGroup label="Fake publish result" value={result} options={RESULTS} onChange={setResult} /></div>
       </div>
       <NewsletterView
-        digest={<DigestView status={status} data={digest} onRetry={() => setState('ready')} onRefresh={() => setState('ready')} />}
+        digest={
+          <DigestView status={status} data={digest} onRetry={() => setState('ready')} onRefresh={() => setState('ready')}
+            grok={<GrokSection briefs={grokOn === 'none' ? [] : briefs} owner={owner === 'on'} onPublish={publish} onDelete={remove} />} />
+        }
         earnings={
           <EarningsView status={status} data={earnings} scope={scope} onScope={setScope} canFilterMine signedIn win={win} onWin={setWin} mine={new Set(['AAPL', 'NVDA'])} hasEu onRetry={() => setState('ready')} names={NAMES} sectors={SECTORS} />
         }
