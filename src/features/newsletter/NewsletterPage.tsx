@@ -2,6 +2,7 @@
 // does nothing signed out) and only while the Earnings tab is open.
 import { useMemo, useState } from 'react';
 import { useAuth } from '../auth/useAuth';
+import { useCompanyInfo } from '../dashboard/data/useNames';
 import { usePositions } from '../dashboard/data/usePositions';
 import { useWatchlist } from '../dashboard/data/useWatchlist';
 import { DigestView } from './DigestView';
@@ -36,9 +37,12 @@ const EarningsTab = () => {
   const ready = auth !== 'loading' && positions.status !== 'loading' && watchlist.status !== 'loading'; // know the tickers before the first request
   const { status, data, retry } = useEarnings({ scope, symbols, from, to, enabled: ready });
   const mine = useMemo(() => new Set(us), [us]);
+  const [visible, setVisible] = useState<string[]>([]); // tickers on screen: names and sectors are asked only for these
+  const { names, sectors, pending } = useCompanyInfo(visible);
 
   return (
-    <EarningsView status={status} data={data} scope={scope} onScope={setPref} canFilterMine={canFilterMine} signedIn={signedIn} win={win} onWin={setWin} mine={mine} hasEu={hasEu} onRetry={retry} />
+    <EarningsView status={status} data={data} scope={scope} onScope={setPref} canFilterMine={canFilterMine} signedIn={signedIn} win={win} onWin={setWin} mine={mine} hasEu={hasEu} onRetry={retry}
+      names={names} sectors={sectors} pending={pending} onVisible={setVisible} />
   );
 };
 

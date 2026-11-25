@@ -1,0 +1,15 @@
+/* ODYXS earnings rows: ticker, company name and sector pill in the first column, "show more" under long lists. Builds on newsletter.css
+   (.nl-erow) and dashboard.css (.dash-badge, .dash-bone, .dash-name). Tokens only; no motion of its own (the loading bone already stops
+   shimmering under prefers-reduced-motion). Every flex and grid child has min-width:0 so nothing scrolls sideways at 360px. */
+
+.nl-co{display:grid;gap:var(--sp-1);min-width:0}
+.nl-co .nl-sym{flex-wrap:nowrap;min-width:0}
+.nl-co .nl-sym>b,.nl-co .nl-yours{flex:none}
+.nl-sector{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nl-name{min-height:1.4em;line-height:1.4;min-width:0}   /* the slot is always there, so rows with and without a name keep the same height */
+.nl-name .dash-bone{margin-top:var(--sp-1);height:var(--sp-3)}
+.nl-more{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2) var(--sp-4);padding-top:var(--sp-2)}
+.nl-more>*{min-width:0}
+@media (min-width:600px){
+  .nl-erow{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.2fr)}
+}

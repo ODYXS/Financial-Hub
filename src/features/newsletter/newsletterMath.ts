@@ -1,6 +1,6 @@
 // Pure helpers for the newsletter page: tolerant parsing of feed data, relative and absolute times, source counts, earnings windows,
 // grouping by date and hour labels. Nothing here touches the DOM or the network.
-import type { DigestCard, DigestSource, EarningsEvent } from '../../lib/apiTypes';
+import type { DigestCard, DigestCategory, DigestSource, EarningsEvent } from '../../lib/apiTypes';
 import { regionOfTicker } from '../../lib/portfolio';
 import { localToday } from '../dashboard/dashboardMath';
 
@@ -10,6 +10,8 @@ export const UNKNOWN_DATE = 'date unknown';
 const isStr = (v: unknown): v is string => typeof v === 'string';
 const SOURCE_ID = /^[a-z0-9-]{1,24}$/; // table ids from the server (fed, ecb, ...); anything else is dropped
 const STATUSES = ['ok', 'skipped', 'error'];
+// The server's fixed list (functions/_lib/categories.ts), in the order the chips show.
+export const CATEGORIES: readonly DigestCategory[] = ['Markets', 'Economy', 'Central banks', 'Companies', 'Regulation'];
 
 // ---- tolerant parsing of server data: drop what is malformed rather than render it ----
 
@@ -17,7 +19,7 @@ export const cleanCards = (raw: unknown): DigestCard[] =>
   (Array.isArray(raw) ? raw : []).flatMap((c: Partial<Record<keyof DigestCard, unknown>> | null) =>
     c && isStr(c.id) && isStr(c.sourceId) && SOURCE_ID.test(c.sourceId) && isStr(c.title) && c.title.trim() !== ''
       ? [{ id: c.id, sourceId: c.sourceId as DigestCard['sourceId'], source: isStr(c.source) && c.source.trim() ? c.source.trim() : c.sourceId.toUpperCase(),
-          title: c.title.trim(), summary: isStr(c.summary) ? c.summary.trim() : '', url: isStr(c.url) ? c.url : '', publishedAt: isStr(c.publishedAt) ? c.publishedAt : '' }]
+          ...(CATEGORIES.includes(c.category as DigestCategory) ? { category: c.category as DigestCategory } : {}), title: c.title.trim(), summary: isStr(c.summary) ? c.summary.trim() : '', url: isStr(c.url) ? c.url : '', publishedAt: isStr(c.publishedAt) ? c.publishedAt : '' }]
       : [],
   );
 
@@ -76,12 +78,15 @@ export const sourceCounts = (cards: DigestCard[]): SourceCount[] => {
   return [...seen.values()];
 };
 
-// filter is 'all' or a source kind ('institution' | 'news'); a card belongs to the kind of its source
-export const filterCards = (cards: DigestCard[], sources: DigestSource[], filter: string): DigestCard[] => {
-  if (filter === 'all') return cards;
-  const ids = new Set(sources.filter((s) => s.kind === filter).map((s) => s.id));
-  return cards.filter((c) => ids.has(c.sourceId));
-};
+// Chips for the category filter: All first, then each category that has cards (with its count) in the fixed order. A card without a category is only in All.
+export type CategoryChip = { value: 'all' | DigestCategory; label: string; count: number };
+export const categoryChips = (cards: DigestCard[]): CategoryChip[] => [
+  { value: 'all', label: 'All', count: cards.length },
+  ...CATEGORIES.map((c) => ({ value: c, label: c, count: cards.filter((x) => x.category === c).length })).filter((c) => c.count > 0),
+];
+
+// filter is 'all' or a category; an unknown value shows everything
+export const filterCards = (cards: DigestCard[], filter: string): DigestCard[] => (CATEGORIES.some((c) => c === filter) ? cards.filter((c) => c.category === filter) : cards);
 
 // Up to `max` cards taking the newest of each source in turn, so Ask AI sees a mix and not eight headlines from one feed.
 export const headlineMix = (cards: DigestCard[], max: number): DigestCard[] => {

@@ -2,6 +2,7 @@
 // from GROK_DIGEST_URL (https only) and accepts either an array or { items: [...] } with tolerant field names.
 // See the README "Newsletter data sources" section for the shape to produce.
 import { ProviderError } from '../backoff';
+import { categorize } from '../categories';
 import type { DigestCard, Env, NewsDigestProvider } from '../types';
 import { cardId, cleanText, fetchBounded, httpsUrl, SUMMARY_MAX, TITLE_MAX, toIso, webLink } from './digestutil';
 
@@ -30,7 +31,7 @@ export const parseGrokItems = (body: unknown): DigestCard[] => {
     const publishedAt = when === undefined ? null : toIso(when);
     if (!title || !url || !publishedAt) continue; // malformed: skipped, not fatal
     const summary = cleanText(String(pick(o, ['summary', 'text', 'body']) ?? ''), SUMMARY_MAX);
-    cards.push({ id: cardId('grok', url), sourceId: 'grok', source: 'Grok News Advisor', title, summary, url, publishedAt });
+    cards.push({ id: cardId('grok', url), sourceId: 'grok', source: 'Grok News Advisor', category: categorize({ title, summary }, 'grok'), title, summary, url, publishedAt });
   }
   return cards;
 };

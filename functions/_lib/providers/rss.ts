@@ -2,10 +2,12 @@
 // indexOf for the item blocks (linear, no backtracking on hostile input), small regexes inside one block.
 // shortcut: not a full XML parser (no namespaces, no nested items); fine for news feeds, swap for a lib if one breaks.
 import { ProviderError } from '../backoff';
+import { categorize } from '../categories';
+import { isRelevant } from '../relevance';
 import type { DigestCard, DigestSourceId, DigestSourceKind, NewsDigestProvider } from '../types';
 import { cardId, cleanText, decodeEntities, fetchBounded, httpsUrl, SUMMARY_MAX, TITLE_MAX, toIso, webLink } from './digestutil';
 
-export const MAX_ITEMS = 15;
+export const MAX_ITEMS = 25; // read this many, filter for relevance, and the digest then keeps at most MAX_PER_SOURCE of what is left
 
 export type FeedItem = { title: string; summary: string; url: string; publishedAt: string };
 
@@ -69,15 +71,18 @@ export const parseFeed = (xml: string): FeedItem[] => {
   return items;
 };
 
-// Fetches one feed. The URL must already be https (see httpsUrl); failures throw ProviderError.
-export const fetchFeedCards = async (url: string, sourceId: DigestSourceId, source: string): Promise<DigestCard[]> => {
+// Fetches one feed. The URL must already be https (see httpsUrl); failures throw ProviderError. Unless `filter` is off (feeds the owner picked
+// on purpose, like an X bridge), items that fail the relevance rules are dropped here; every card that stays gets its one category.
+export const fetchFeedCards = async (url: string, sourceId: DigestSourceId, source: string, kind: DigestSourceKind = 'news', filter = true): Promise<DigestCard[]> => {
   const xml = await fetchBounded(url, { headers: { 'User-Agent': 'FinancialHub/1.0 (news digest)', Accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8' } });
   if (!/<(rss|feed|rdf:rdf)\b/i.test(xml)) throw new ProviderError('not a feed');
-  return parseFeed(xml).map((i) => ({ ...i, id: cardId(sourceId, i.url), sourceId, source }));
+  return parseFeed(xml)
+    .filter((i) => !filter || isRelevant(i, kind))
+    .map((i) => ({ ...i, id: cardId(sourceId, i.url), sourceId, source, category: categorize(i, sourceId) }));
 };
 
 // One named feed. A missing or non-https URL means "not configured" (skipped), so nothing is fetched.
 export const feedProvider = (id: DigestSourceId, name: string, rawUrl: string | undefined, kind: DigestSourceKind = 'news'): NewsDigestProvider => {
   const url = httpsUrl(rawUrl);
-  return { id, name, kind, configured: url !== null, fetchCards: () => (url ? fetchFeedCards(url, id, name) : Promise.resolve([])) };
+  return { id, name, kind, configured: url !== null, fetchCards: () => (url ? fetchFeedCards(url, id, name, kind) : Promise.resolve([])) };
 };

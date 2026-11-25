@@ -1,21 +1,19 @@
-// Digest tab view: headline cards, an All / Institutions / News filter with counts, a sources line (live and failing sources only), and loading / error / empty states, plus
+// Digest tab view: headline cards, category chips (All, Markets, Economy, ...) with counts, a sources line (live and failing sources only), and loading / error / empty states, plus
 // Ask AI (useAsk sends the newest loaded headlines as context). Only Grok summaries and Ask AI answers are called AI-generated; every
 // other source's summary is the publisher's own text.
 import { useMemo, useState } from 'react';
 import { Pill } from '../../components/Pill';
 import type { DigestCard, DigestResponse } from '../../lib/apiTypes';
 import { safeHttpUrl } from '../dashboard/dashboardMath';
-import { RadioGroup } from '../dashboard/RadioGroup';
+import { LiquidTabs } from '../../components/LiquidTabs';
 import { AskPreview } from './AskPreview';
 import { ExpandingSearch } from './ExpandingSearch';
 import { CONTEXT_MAX } from './askAi';
-import { absoluteTime, filterCards, headlineMix, newestFirst, relativeTime, sourceCounts, sourceStatusText, UNKNOWN_DATE, visibleSources } from './newsletterMath';
+import { absoluteTime, categoryChips, filterCards, headlineMix, newestFirst, relativeTime, sourceCounts, sourceStatusText, UNKNOWN_DATE, visibleSources } from './newsletterMath';
 import { useAsk } from './useAsk';
 import type { FeedStatus } from './useDigest';
 
 type DigestViewProps = { status: FeedStatus; data: DigestResponse | null; onRetry: () => void; onRefresh: () => void; now?: number };
-
-const KINDS = [{ value: 'institution', label: 'Institutions' }, { value: 'news', label: 'News' }];
 
 const Stamp = ({ iso, now }: { iso: string; now: number }) => {
   const abs = absoluteTime(iso);
@@ -33,6 +31,7 @@ const FeedCard = ({ card, now }: { card: DigestCard; now: number }) => {
     <li className="nl-card">
       <div className="nl-card-top">
         <span className="dash-badge">{card.source}</span>
+        {card.category && <span className="nl-cat">{card.category}</span>}
         {card.sourceId === 'grok' && <span className="dash-badge nl-ai">AI summary</span>}
       </div>
       <h3 className="nl-title">{card.title}</h3>
@@ -49,15 +48,15 @@ const FeedCard = ({ card, now }: { card: DigestCard; now: number }) => {
 };
 
 export const DigestView = ({ status, data, onRetry, onRefresh, now = Date.now() }: DigestViewProps) => {
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState<string>('all');
   const cards = useMemo(() => newestFirst(data?.cards ?? []), [data]);
   const counts = useMemo(() => sourceCounts(cards), [cards]);
   const sources = data?.sources ?? [];
   const live = visibleSources(sources);
-  const kinds = KINDS.map((k) => ({ ...k, count: filterCards(cards, sources, k.value).length }));
-  const active = kinds.some((k) => k.value === filter && k.count > 0) ? filter : 'all'; // a kind that vanished after a refresh falls back to All
-  const shown = filterCards(cards, sources, active);
-  const options = [{ value: 'all', label: `All ${cards.length}` }, ...kinds.filter((k) => k.count > 0).map((k) => ({ value: k.value, label: `${k.label} ${k.count}` }))];
+  const chips = categoryChips(cards);
+  const active = chips.some((c) => c.value === filter) ? filter : 'all'; // a category that vanished after a refresh falls back to All
+  const shown = filterCards(cards, active);
+  const items = chips.map((c) => ({ value: c.value, label: <>{c.label} <span className="nl-cat-n">{c.count}</span></> }));
   const anyGrok = counts.some((c) => c.sourceId === 'grok');
   const noneLive = !!data && data.sources.length > 0 && data.sources.every((s) => s.status !== 'ok');
   const mix = useMemo(() => headlineMix(cards, CONTEXT_MAX), [cards]);
@@ -106,7 +105,8 @@ export const DigestView = ({ status, data, onRetry, onRefresh, now = Date.now() 
             <p className="dash-empty-line">{noneLive ? 'No sources are connected yet. Headlines will appear here once they are.' : 'No headlines right now. Check back soon.'}</p>
           ) : (
             <>
-              {options.length > 2 && <RadioGroup label="Filter by kind of source" value={active} options={options} onChange={setFilter} />}
+              {/* a pinned section (the Grok summary) goes here, above the chips and the cards */}
+              {chips.length > 2 && <LiquidTabs kind="radio" label="Filter by category" items={items} value={active} onChange={setFilter} layout="wrap" className={`nl-cats nl-cats-${chips.length}`} />}
               <ul className="nl-feed">{shown.map((c) => <FeedCard key={c.id} card={c} now={now} />)}</ul>
             </>
           )}

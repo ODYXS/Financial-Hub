@@ -2,6 +2,7 @@
 // (b) X_BEARER_TOKEN: X API v2 recent search on cashtags. UNTESTED against the live API (no token was available);
 // the Free tier is expected to answer 403, which just makes the source 'error'. Neither set => skipped.
 import { ProviderError } from '../backoff';
+import { categorize } from '../categories';
 import type { DigestCard, Env, NewsDigestProvider } from '../types';
 import { cardId, cleanText, fetchBounded, httpsUrl, SUMMARY_MAX, toIso } from './digestutil';
 import { fetchFeedCards } from './rss';
@@ -35,7 +36,9 @@ export const parseTweets = (body: unknown): DigestCard[] => {
     const publishedAt = typeof t?.created_at === 'string' ? toIso(t.created_at) : null;
     if (!id || !text || !publishedAt) continue;
     const url = `https://x.com/i/web/status/${id}`;
-    cards.push({ id: cardId('x', url), sourceId: 'x', source: 'X', title: cleanText(text, 120), summary: cleanText(text, SUMMARY_MAX), url, publishedAt });
+    const title = cleanText(text, 120);
+    const summary = cleanText(text, SUMMARY_MAX);
+    cards.push({ id: cardId('x', url), sourceId: 'x', source: 'X', category: categorize({ title, summary }, 'x'), title, summary, url, publishedAt });
   }
   return cards;
 };
@@ -59,7 +62,7 @@ export const xProvider = (env: Env): NewsDigestProvider => {
     kind: 'news',
     configured: urls.length > 0 || !!token,
     fetchCards: async () => {
-      const jobs = [...urls.map((u) => fetchFeedCards(u, 'x', 'X')), ...(token ? [searchTweets(token, cashtags(env.X_CASHTAGS))] : [])];
+      const jobs = [...urls.map((u) => fetchFeedCards(u, 'x', 'X', 'news', false)), ...(token ? [searchTweets(token, cashtags(env.X_CASHTAGS))] : [])];
       const results = await Promise.allSettled(jobs);
       // One working part is enough; the source fails only when every configured part failed.
       if (results.every((r) => r.status === 'rejected')) throw new ProviderError('x source unavailable');

@@ -45,11 +45,13 @@ export type FxRates = {
 
 export type DigestSourceId = string; // table id from digest.ts (fed, ecb, ...), or grok / x
 export type DigestSourceKind = 'institution' | 'news';
+export type DigestCategory = 'Markets' | 'Economy' | 'Central banks' | 'Companies' | 'Regulation'; // one per card, see categories.ts
 
 export type DigestCard = {
   id: string;
   sourceId: DigestSourceId;
   source: string; // display name, e.g. "IMF"
+  category: DigestCategory;
   title: string;
   summary: string;
   url: string;

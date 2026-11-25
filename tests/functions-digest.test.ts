@@ -32,7 +32,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const card = (sourceId: DigestCard['sourceId'], url: string, publishedAt: string): DigestCard => ({ id: url, sourceId, source: sourceId, title: 't', summary: '', url, publishedAt });
+const card = (sourceId: DigestCard['sourceId'], url: string, publishedAt: string): DigestCard => ({ id: url, sourceId, source: sourceId, category: 'Markets', title: 't', summary: '', url, publishedAt });
 const provider = (id: NewsDigestProvider['id'], fetchCards: () => Promise<DigestCard[]>, configured = true): NewsDigestProvider => ({ id, name: id, kind: 'news', configured, fetchCards });
 const rss = (items: string) => `<?xml version="1.0"?><rss version="2.0"><channel><title>c</title>${items}</channel></rss>`;
 const item = (title: string, link: string, date = 'Fri, 20 Nov 2026 12:00:00 GMT') => `<item><title>${title}</title><link>${link}</link><pubDate>${date}</pubDate></item>`;
@@ -153,9 +153,9 @@ describe('feedProvider (fetch rules)', () => {
   });
   it('maps items to cards with source, id and no upstream text in errors', async () => {
     vi.stubGlobal('fetch', async () => new Response(ecoscopeRaw));
-    const cards = await feedProvider('oecd', 'OECD', 'https://example.com/feed').fetchCards();
+    const cards = await feedProvider('oecd', 'OECD', 'https://example.com/feed', 'institution').fetchCards();
     expect(cards).toHaveLength(2);
-    expect(cards[0]).toMatchObject({ sourceId: 'oecd', source: 'OECD' });
+    expect(cards[0]).toMatchObject({ sourceId: 'oecd', source: 'OECD', category: 'Economy' });
     expect(cards[0]?.id).toMatch(/^oecd-[0-9a-f]{8}$/);
     vi.stubGlobal('fetch', async () => new Response('<html>secret-upstream-body</html>'));
     await expect(feedProvider('oecd', 'OECD', 'https://example.com/feed').fetchCards()).rejects.toThrow('not a feed');
@@ -170,7 +170,7 @@ describe('feedProvider (fetch rules)', () => {
     const late = item('beyond the cap', 'https://example.com/late');
     const body = rss(item('early', 'https://example.com/early') + '<!--' + 'x'.repeat(1_100_000) + '-->' + late);
     vi.stubGlobal('fetch', async () => new Response(body));
-    const cards = await feedProvider('oecd', 'OECD', 'https://example.com/feed').fetchCards();
+    const cards = await feedProvider('oecd', 'OECD', 'https://example.com/feed', 'institution').fetchCards(); // an institution: kept unless housekeeping, so the title can be plain
     expect(cards.map((c) => c.title)).toEqual(['early']);
   });
 });
@@ -182,6 +182,7 @@ describe('grok adapter (hand-written fixture)', () => {
     expect(cards[0]).toMatchObject({ sourceId: 'grok', source: 'Grok News Advisor', summary: 'Policy makers kept the range unchanged & signalled patience.', publishedAt: '2026-11-20T18:00:00.000Z' });
     expect(cards[1]).toMatchObject({ summary: 'Crude fell 2% after stockpiles rose.', url: 'https://example.com/oil-slips', publishedAt: '2026-11-20T12:00:00.000Z' });
     expect(cards[2]).toMatchObject({ summary: 'Semiconductor names led the index higher.', publishedAt: '2026-11-18T11:06:40.000Z' });
+    expect(cards.map((c) => c.category)).toEqual(['Central banks', 'Markets', 'Markets']); // Grok is curated: categorised, never filtered
   });
   it('accepts a bare array and rejects other shapes', () => {
     expect(parseGrokItems([{ title: 'a', url: 'https://example.com/a', date: '2026-11-20T00:00:00Z' }])).toHaveLength(1);
@@ -322,10 +323,10 @@ describe('GET /api/digest', () => {
     expect(res.headers.get('Cache-Control')).toBe('public, max-age=60'); // SEC failed, so browsers re-check sooner
     expect(body.asOf).toBe('2026-12-01T00:00:00.000Z');
     expect(body.sources).toEqual([
-      { id: 'fed', name: 'Federal Reserve', kind: 'institution', status: 'ok', count: 3 },
+      { id: 'fed', name: 'Federal Reserve', kind: 'institution', status: 'ok', count: 2 },
       { id: 'ecb', name: 'ECB', kind: 'institution', status: 'ok', count: 3 },
-      { id: 'boe', name: 'Bank of England', kind: 'institution', status: 'ok', count: 3 },
-      { id: 'bis', name: 'BIS', kind: 'institution', status: 'ok', count: 2 },
+      { id: 'boe', name: 'Bank of England', kind: 'institution', status: 'ok', count: 2 },
+      { id: 'bis', name: 'BIS', kind: 'institution', status: 'ok', count: 1 },
       { id: 'sec', name: 'SEC', kind: 'institution', status: 'error', count: 0 },
       { id: 'oecd', name: 'OECD', kind: 'institution', status: 'ok', count: 2 },
       { id: 'imf', name: 'IMF', kind: 'institution', status: 'skipped', count: 0 },
@@ -334,7 +335,7 @@ describe('GET /api/digest', () => {
       { id: 'grok', name: 'Grok News Advisor', kind: 'news', status: 'skipped', count: 0 },
       { id: 'x', name: 'X', kind: 'news', status: 'skipped', count: 0 },
     ]);
-    expect(body.cards).toHaveLength(19);
+    expect(body.cards).toHaveLength(16); // the real fixtures hold 3 housekeeping items (a staff appointment twice and a student challenge), dropped by the relevance rules
     expect(new Set(body.cards.map((c) => c.sourceId)).size).toBe(7);
     expect(body.cards.find((c) => c.sourceId === 'bis')?.source).toBe('BIS');
     const dates = body.cards.map((c) => c.publishedAt);
@@ -360,7 +361,7 @@ describe('GET /api/digest', () => {
     expect(res.status).toBe(200);
     expect(body.sources.map((s) => `${s.id}:${s.status}`)).toEqual(['fed:ok', 'ecb:ok', 'boe:ok', 'bis:ok', 'sec:error', 'oecd:ok', 'imf:error', 'bbc:ok', 'cnbc:ok', 'grok:ok', 'x:skipped']);
     expect(fetchMock.mock.calls.map((c) => c[0])).not.toContain('https://oecdecoscope.blog/feed/');
-    expect(body.cards).toHaveLength(22);
+    expect(body.cards).toHaveLength(19);
     const dates = body.cards.map((c) => c.publishedAt);
     expect(dates).toEqual([...dates].sort().reverse());
     expect(JSON.stringify(body)).not.toMatch(/imf\.test|bot\.test|nope/); // an error carries no reason or URL

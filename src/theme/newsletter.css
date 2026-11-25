@@ -19,11 +19,23 @@
 .nl-src.ok i{background:var(--gain)}
 .nl-src.error i{background:var(--loss)}
 
+/* category chips (All, Markets, Economy, Central banks, Companies, Regulation) with counts. Phones: two equal columns, an odd last chip fills its
+   row so nothing is orphaned. From 720px: one row of equal segments in a capsule. The liquid pill and the arrow keys come from LiquidTabs. */
+.dash-radio.nl-cats{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+.nl-cats>:last-child:nth-child(odd){grid-column:1/-1}
+.nl-cat-n{margin-inline-start:var(--sp-1);color:var(--muted);font-variant-numeric:tabular-nums}
+@media (min-width:720px){
+  .dash-radio.nl-cats{grid-auto-flow:column;grid-template-columns:none;border-radius:var(--r-pill)}
+  html.rh .dash-radio.nl-cats{--lq-radius:calc(var(--r-pill) - var(--dock-pad))}
+  .nl-cats>:last-child:nth-child(odd){grid-column:auto}
+}
+
 /* digest feed */
 .nl-feed{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:var(--sp-4)}
 .nl-card{min-width:0;padding:var(--tile-pad);border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow);display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-2)}
 .nl-card.dash-skel{min-height:140px;align-items:stretch}
-.nl-card-top{display:flex;flex-wrap:wrap;gap:var(--sp-1)}
+.nl-card-top{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2)}
+.nl-cat{color:var(--muted);font-size:.78rem;font-weight:var(--w-medium);letter-spacing:.06em;text-transform:uppercase}   /* the card's category, quiet next to the publisher badge */
 .nl-ai{color:var(--accent)}
 .nl-title{margin:0;font-size:1.05rem;font-weight:var(--w-semibold);letter-spacing:-.01em;overflow-wrap:anywhere}
 .nl-card time,.nl-card>.dash-muted{font-size:.82rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

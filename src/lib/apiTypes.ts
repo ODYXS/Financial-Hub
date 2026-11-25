@@ -46,11 +46,13 @@ export type RecommendationsResponse = { items: Recommendation[]; asOf: string; d
 // /api/digest: headline cards from the configured sources. A source that is not configured comes back as 'skipped'.
 export type DigestSourceId = string;
 export type DigestSourceKind = 'institution' | 'news';
+export type DigestCategory = 'Markets' | 'Economy' | 'Central banks' | 'Companies' | 'Regulation';
 
 export type DigestCard = {
   id: string;
   sourceId: DigestSourceId;
   source: string; // display name
+  category?: DigestCategory; // missing only in an answer cached before categories existed
   title: string;
   summary: string;
   url: string;
@@ -88,4 +90,4 @@ export type SearchResult = { symbol: string; name: string; exchange: string; typ
 
 export type SearchResponse = { results: SearchResult[]; asOf: string };
 
-export type NamesResponse = { names: Record<string, string>; errors: { symbol: string; reason: string }[]; asOf: string };
+export type NamesResponse = { names: Record<string, string>; sectors: Record<string, string>; errors: { symbol: string; reason: string }[]; asOf: string };

@@ -3,13 +3,13 @@
 import { describe, expect, it } from 'vitest';
 import type { DigestCard, DigestSource } from '../src/lib/apiTypes';
 import {
-  absoluteTime, cleanCards, cleanEvents, cleanSources, earningsTickers, filterCards, formatDay, formatEps, groupByDate, headlineMix, hourLabel, newestFirst, relativeTime, sourceCounts,
+  absoluteTime, categoryChips, CATEGORIES, cleanCards, cleanEvents, cleanSources, earningsTickers, filterCards, formatDay, formatEps, groupByDate, headlineMix, hourLabel, newestFirst, relativeTime, sourceCounts,
   sourceStatusText, visibleSources, windowRange,
 } from '../src/features/newsletter/newsletterMath';
 
 const NOW = Date.parse('2026-11-24T12:00:00Z');
 const src = (id: string, kind: DigestSource['kind'], status: DigestSource['status'], count: number, name = id.toUpperCase()): DigestSource => ({ id, name, kind, status, count });
-const card = (id: string, sourceId: DigestCard['sourceId'], publishedAt = '2026-11-24T10:00:00Z'): DigestCard => ({ id, sourceId, source: sourceId.toUpperCase(), title: id, summary: '', url: '', publishedAt });
+const card = (id: string, sourceId: DigestCard['sourceId'], publishedAt = '2026-11-24T10:00:00Z', category?: DigestCard['category']): DigestCard => ({ id, sourceId, source: sourceId.toUpperCase(), title: id, summary: '', url: '', publishedAt, ...(category ? { category } : {}) });
 
 describe('relativeTime / absoluteTime', () => {
   it('reads recent times in plain words', () => {
@@ -36,12 +36,19 @@ describe('digest sources', () => {
     expect(sourceCounts(cards).map((s) => [s.sourceId, s.count])).toEqual([['imf', 2], ['grok', 1]]);
     expect(sourceCounts([])).toEqual([]);
   });
-  it('filters by kind of source, all keeps everything', () => {
-    const sources: DigestSource[] = [src('imf', 'institution', 'ok', 2), src('grok', 'news', 'ok', 1)];
-    expect(filterCards(cards, sources, 'institution').map((c) => c.id)).toEqual(['a', 'c']);
-    expect(filterCards(cards, sources, 'news').map((c) => c.id)).toEqual(['b']);
-    expect(filterCards(cards, sources, 'all')).toHaveLength(3);
-    expect(filterCards(cards, [], 'news')).toEqual([]);
+  it('builds category chips: All first, then only categories that have cards, in the fixed order, with counts', () => {
+    const list = [card('a', 'bbc', undefined, 'Regulation'), card('b', 'bbc', undefined, 'Markets'), card('c', 'fed', undefined, 'Regulation'), card('d', 'ecb', undefined, 'Central banks'), card('e', 'old')];
+    expect(categoryChips(list).map((c) => [c.value, c.label, c.count])).toEqual([['all', 'All', 5], ['Markets', 'Markets', 1], ['Central banks', 'Central banks', 1], ['Regulation', 'Regulation', 2]]);
+    expect(categoryChips([])).toEqual([{ value: 'all', label: 'All', count: 0 }]);
+    expect(CATEGORIES).toEqual(['Markets', 'Economy', 'Central banks', 'Companies', 'Regulation']);
+  });
+  it('filters by category, All and an unknown value keep everything, order kept', () => {
+    const list = [card('a', 'bbc', undefined, 'Regulation'), card('b', 'bbc', undefined, 'Markets'), card('c', 'fed', undefined, 'Regulation'), card('e', 'old')];
+    expect(filterCards(list, 'Regulation').map((c) => c.id)).toEqual(['a', 'c']);
+    expect(filterCards(list, 'Economy')).toEqual([]);
+    expect(filterCards(list, 'all')).toHaveLength(4);
+    expect(filterCards(list, 'institution')).toHaveLength(4);
+    expect(filterCards(newestFirst(list), 'Regulation')).toHaveLength(2);
   });
   it('mixes headlines across sources for Ask AI, newest of each source first', () => {
     const many = [...Array.from({ length: 10 }, (_, i) => card(`bbc${i}`, 'bbc')), card('fed0', 'fed'), card('ecb0', 'ecb'), card('fed1', 'fed')];
@@ -135,6 +142,8 @@ describe('cleaning server rows', () => {
     ]);
     expect(cards).toHaveLength(1);
     expect(cards[0]).toMatchObject({ title: 'T', summary: '', url: '' });
+    expect(cards[0]).not.toHaveProperty('category');
+    expect(cleanCards([{ id: '1', sourceId: 'bbc', title: 't', category: 'Economy' }, { id: '2', sourceId: 'bbc', title: 't', category: 'Evil' }]).map((c) => c.category)).toEqual(['Economy', undefined]);
     expect(cleanCards({})).toEqual([]);
     expect(cleanSources([{ id: 'fed', name: 'Federal Reserve', kind: 'institution', status: 'ok', count: 3 }, { id: 'old', name: 'Old', status: 'error' }, { id: 'bad', name: 'Bad', status: 'weird' }])).toEqual([{ id: 'fed', name: 'Federal Reserve', kind: 'institution', status: 'ok', count: 3 }, { id: 'old', name: 'Old', kind: 'news', status: 'error', count: 0 }]);
     const events = cleanEvents([{ symbol: ' aapl ', date: '2026-11-25', epsEstimate: 'bad', hour: 7 }, { symbol: '', date: '2026-11-25' }, { symbol: 'X' }, null]);
