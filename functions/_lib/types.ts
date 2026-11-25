@@ -91,6 +91,7 @@ export type MarketDataProvider = {
   getBasicFinancials?: (symbol: string) => Promise<BasicFinancials>;
   getCompanyNews?: (symbol: string, from: string, to: string) => Promise<NewsItem[]>;
   getEarnings?: (from: string, to: string, symbols?: string[]) => Promise<EarningsEvent[]>;
+  getCountry?: (symbol: string) => Promise<string | null>; // ISO 3166 two-letter code of the headquarters, null when unknown
 };
 
 export type FxProvider = {

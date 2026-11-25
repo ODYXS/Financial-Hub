@@ -1,7 +1,7 @@
 // Company names and sectors for the tickers on screen, from /api/names. One store for the whole page: an answer is asked once per session,
 // components that need the same ticker share it, and nothing waits for it (no name yet = the ticker is shown alone).
 import { useEffect, useSyncExternalStore } from 'react';
-import type { NamesResponse } from '../../../lib/apiTypes';
+import type { NamesResponse, ProfilesResponse } from '../../../lib/apiTypes';
 import { validateWatchlistTicker } from '../../../lib/portfolio';
 import { apiFetch } from './apiFetch';
 import { chunk, normaliseSymbols } from './useLiveQuotes';
@@ -10,17 +10,20 @@ const CHUNK = 25; // the server's limit per call
 
 const known = new Map<string, string>();
 const sectorsKnown = new Map<string, string>();
+const countriesKnown = new Map<string, string>(); // two-letter codes from /api/profiles
+const countryAsked = new Set<string>(); // asked once per session, answered or not: no retry loop, no noise when it fails
 const settled = new Set<string>(); // answered once by the server (with a name or without): not asked again
 const asking = new Set<string>();
 const listeners = new Set<() => void>();
 const NONE: ReadonlyMap<string, string> = new Map();
+const NONE_SET: ReadonlySet<string> = new Set();
 
 // `pending` = tickers whose answer is on its way, so a view can show a placeholder instead of nothing
-export type CompanyInfo = { names: Record<string, string>; sectors: Record<string, string>; pending: ReadonlySet<string> };
-let snapshot: CompanyInfo = { names: {}, sectors: {}, pending: new Set() };
+export type CompanyInfo = { names: Record<string, string>; sectors: Record<string, string>; countries: Record<string, string>; pending: ReadonlySet<string> };
+let snapshot: CompanyInfo = { names: {}, sectors: {}, countries: {}, pending: new Set() };
 
 const publish = () => {
-  snapshot = { names: Object.fromEntries(known), sectors: Object.fromEntries(sectorsKnown), pending: new Set(asking) };
+  snapshot = { names: Object.fromEntries(known), sectors: Object.fromEntries(sectorsKnown), countries: Object.fromEntries(countriesKnown), pending: new Set(asking) };
   listeners.forEach((l) => l());
 };
 
@@ -46,6 +49,16 @@ export const readAnswer = (res: Partial<NamesResponse> | null | undefined, asked
     if (sector) sectors[s] = sector;
   }
   return { names, sectors, failed };
+};
+
+// The two-letter country codes of a /api/profiles answer, by upper-case ticker; symbols nobody asked about and any other value are dropped.
+export const readCountries = (res: Partial<ProfilesResponse> | null | undefined, asked: string[]): Record<string, string> => {
+  const out: Record<string, string> = {};
+  for (const s of asked) {
+    const v = text(res?.countries, s)?.toUpperCase();
+    if (v && /^[A-Z]{2}$/.test(v)) out[s] = v;
+  }
+  return out;
 };
 
 // a name the user just picked from the suggestions: lists show it without another request. Not "answered": a screen that also wants the
@@ -78,6 +91,24 @@ const ask = (symbols: string[]) => {
   }
 };
 
+// Symbols whose country is worth asking now: their names are answered (not in flight), and the country is neither known nor asked yet.
+export const countriesToAsk = (wanted: string[], namesDone: ReadonlySet<string>, namesInFlight: ReadonlySet<string>, have: ReadonlyMap<string, string>, asked: ReadonlySet<string>): string[] =>
+  missingSymbols(normaliseSymbols(wanted).filter((s) => namesDone.has(s) && !namesInFlight.has(s)), have, asked, NONE_SET);
+
+// Countries come from a separate Finnhub-backed endpoint, so they are asked only after the names answered (never in parallel with them).
+const askCountries = (symbols: string[]) => {
+  for (const list of chunk(symbols, CHUNK)) {
+    list.forEach((s) => countryAsked.add(s));
+    apiFetch<ProfilesResponse>(`/api/profiles?symbols=${encodeURIComponent(list.join(','))}`).then(
+      (res) => {
+        Object.entries(readCountries(res, list)).forEach(([s, c]) => countriesKnown.set(s, c));
+        publish();
+      },
+      () => {}, // no country is simply not shown
+    );
+  }
+};
+
 const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => void listeners.delete(l);
@@ -101,5 +132,10 @@ export const useNames = (symbols: string[]): Record<string, string> => {
 // Names and sectors together (the Earnings tab). A name seeded from the suggestions does not count as answered: the sector is still asked.
 export const useCompanyInfo = (symbols: string[]): CompanyInfo => {
   useAsking(symbols, NONE);
-  return useSyncExternalStore(subscribe, () => snapshot);
+  const info = useSyncExternalStore(subscribe, () => snapshot);
+  const todo = countriesToAsk(symbols, settled, asking, countriesKnown, countryAsked).join(',');
+  useEffect(() => {
+    if (todo) askCountries(todo.split(','));
+  }, [todo]);
+  return info;
 };

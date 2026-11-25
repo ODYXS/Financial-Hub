@@ -9,6 +9,7 @@ import * as fx from './api/fx';
 import * as health from './api/health';
 import * as history from './api/history';
 import * as names from './api/names';
+import * as profiles from './api/profiles';
 import * as quotes from './api/quotes';
 import * as recommendations from './api/recommendations';
 import * as search from './api/search';
@@ -29,6 +30,7 @@ export const ROUTES: Record<string, Route | undefined> = {
   '/api/health': read(health.onRequestGet),
   '/api/history': read(history.onRequestGet),
   '/api/names': read(names.onRequestGet),
+  '/api/profiles': read(profiles.onRequestGet),
   '/api/quotes': read(quotes.onRequestGet),
   '/api/recommendations': read(recommendations.onRequestGet),
   '/api/search': read(search.onRequestGet),

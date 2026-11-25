@@ -21,6 +21,13 @@ export const parseFinnhubQuote = (symbol: string, body: unknown): Quote => {
   return { symbol, price, change, changePct, currency: 'USD', asOf: isoFromUnix(t), source: 'finnhub' };
 };
 
+// Finnhub documents `country` as the headquarters country without stating the format; in practice an ISO 3166 two-letter code. Anything else is ignored.
+export const parseFinnhubCountry = (body: unknown): string | null => {
+  const country = (body as { country?: unknown } | null)?.country;
+  const code = typeof country === 'string' ? country.trim().toUpperCase() : '';
+  return /^[A-Z]{2}$/.test(code) ? code : null;
+};
+
 const HOURS: readonly string[] = ['bmo', 'amc', 'dmh'];
 const intIn = (v: unknown, min: number, max: number): number | undefined => {
   const n = num(v);
@@ -65,6 +72,7 @@ export const finnhubProvider = (env: Env): MarketDataProvider => {
         return [{ headline: n.headline, url: n.url, source: typeof n.source === 'string' ? n.source : 'finnhub', datetime: isoFromUnix(ts), summary: typeof n.summary === 'string' && n.summary ? n.summary : undefined }];
       });
     },
+    getCountry: async (symbol) => parseFinnhubCountry(await get('/stock/profile2', { symbol: toFinnhub(symbol) })),
     getEarnings: async (from, to, symbols): Promise<EarningsEvent[]> => {
       const calls = symbols?.length ? symbols.map((s) => ({ from, to, symbol: toFinnhub(s) })) : [{ from, to }];
       const pages = await Promise.all(calls.map((p) => get('/calendar/earnings', p)));

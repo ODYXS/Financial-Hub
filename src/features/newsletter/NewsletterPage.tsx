@@ -49,12 +49,12 @@ const EarningsTab = () => {
   const ready = auth !== 'loading' && positions.status !== 'loading' && watchlist.status !== 'loading'; // know the tickers before the first request
   const { status, data, retry } = useEarnings({ scope, symbols, from, to, enabled: ready });
   const mine = useMemo(() => new Set(us), [us]);
-  const [visible, setVisible] = useState<string[]>([]); // tickers on screen: names and sectors are asked only for these
-  const { names, sectors, pending } = useCompanyInfo(visible);
+  const [visible, setVisible] = useState<string[]>([]); // tickers on screen: names, sectors and countries are asked only for these
+  const { names, sectors, countries, pending } = useCompanyInfo(visible);
 
   return (
     <EarningsView status={status} data={data} scope={scope} onScope={setPref} canFilterMine={canFilterMine} signedIn={signedIn} win={win} onWin={setWin} mine={mine} hasEu={hasEu} onRetry={retry}
-      names={names} sectors={sectors} pending={pending} onVisible={setVisible} />
+      names={names} sectors={sectors} countries={countries} pending={pending} onVisible={setVisible} />
   );
 };
 

@@ -16,6 +16,19 @@ export const visibleEvents = (events: EarningsEvent[], scope: EarningsScope, pag
 // each ticker once, in row order: these are the names to ask for
 export const rowSymbols = (shown: EarningsEvent[]): string[] => [...new Set(shown.map((e) => e.symbol))];
 
+// The English name of a two-letter country code ("US" -> "United States"). A code the platform does not know, or one it rejects
+// (RangeError), is shown as it is, so a row never loses its country over an odd value. Flags are left out: they do not render on Windows Chrome.
+let regionNames: Intl.DisplayNames | undefined;
+export const countryName = (code: string): string => {
+  try {
+    regionNames ??= new Intl.DisplayNames('en', { type: 'region' });
+    const name = regionNames.of(code);
+    return !name || name === 'Unknown Region' ? code : name;
+  } catch {
+    return code;
+  }
+};
+
 // "All upcoming" can leave out the companies without an EPS estimate (most small caps); `skipped` is how many, so the page can say so.
 export const filterEstimate = (events: EarningsEvent[], onlyEstimate: boolean): { listed: EarningsEvent[]; skipped: number } => {
   if (!onlyEstimate) return { listed: events, skipped: 0 };

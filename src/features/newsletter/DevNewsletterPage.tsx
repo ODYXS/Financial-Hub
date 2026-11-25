@@ -99,6 +99,8 @@ const makeEvents = (): EarningsEvent[] => [
 // ZZZZ has no name on purpose: the row shows the ticker alone
 const NAMES = { NVDA: 'NVIDIA Corporation', AAPL: 'Apple Inc.', MSFT: 'Microsoft Corporation', KO: 'The Coca-Cola Company', TSLA: 'Tesla, Inc.', SMLC: 'Small Cap Holdings Incorporated of the Northern Territories', WMT: 'Walmart Inc.' };
 const SECTORS = { NVDA: 'Technology', AAPL: 'Technology', MSFT: 'Technology', KO: 'Consumer Defensive', TSLA: 'Consumer Cyclical', WMT: 'Consumer Defensive' };
+// SMLC has no sector and LOSS (no name) is in the UAE: a long country name; WMT has none on purpose
+const COUNTRIES = { NVDA: 'US', AAPL: 'US', MSFT: 'US', KO: 'US', TSLA: 'US', SMLC: 'GB', LOSS: 'AE' };
 
 export const DevNewsletterPage = () => {
   const [DIGEST] = useState(makeDigest);
@@ -148,7 +150,7 @@ export const DevNewsletterPage = () => {
             grok={<GrokSection briefs={grokOn === 'none' ? [] : briefs} owner={owner === 'on'} onPublish={publish} onDelete={remove} />} />
         }
         earnings={
-          <EarningsView status={status} data={earnings} scope={scope} onScope={setScope} canFilterMine signedIn win={win} onWin={setWin} mine={new Set(['AAPL', 'NVDA'])} hasEu onRetry={() => setState('ready')} names={NAMES} sectors={SECTORS} />
+          <EarningsView status={status} data={earnings} scope={scope} onScope={setScope} canFilterMine signedIn win={win} onWin={setWin} mine={new Set(['AAPL', 'NVDA'])} hasEu onRetry={() => setState('ready')} names={NAMES} sectors={SECTORS} countries={COUNTRIES} />
         }
       />
     </>

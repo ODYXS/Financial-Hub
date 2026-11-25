@@ -1,4 +1,4 @@
-/* ODYXS earnings: the title row with its "?", day headers, one block per company (name, ticker, sector pill, a labelled details list), the
+/* ODYXS earnings: the title row with its "?", day headers, one block per company (name, ticker, sector and country pills, a labelled details list), the
    "only with an estimate" switch and "show more". Builds on newsletter.css (.nl-day), dashboard.css (.dash-badge, .dash-bone, .dash-muted) and
    cookies.css (.cc-sw). Tokens only; no motion of its own (the loading bone already stops shimmering under prefers-reduced-motion).
    Phone first: each company is a card-like block, label and value in two columns. From 720px: hairline rows, the details in four aligned
@@ -30,7 +30,7 @@
 .nl-id .dash-bone{display:inline-block;width:5rem;margin-inline-start:var(--sp-2);vertical-align:middle}
 .nl-tags{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-2)}
 .nl-yours{color:var(--accent)}
-.nl-sector{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nl-sector,.nl-country{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* details: <dl> of label / value pairs. Phones: the pairs share one two-column grid, so the values line up inside the block. */
 .nl-facts{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:baseline;gap:var(--sp-2) var(--sp-4)}

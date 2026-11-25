@@ -2,9 +2,9 @@
 // answer is read (malformed values and unasked symbols dropped), and the batching rules of the shared names store (chunks of 25, known skipped).
 import { describe, expect, it } from 'vitest';
 import type { EarningsEvent } from '../src/lib/apiTypes';
-import { missingSymbols, readAnswer } from '../src/features/dashboard/data/useNames';
+import { countriesToAsk, missingSymbols, readAnswer, readCountries } from '../src/features/dashboard/data/useNames';
 import { chunk } from '../src/features/dashboard/data/useLiveQuotes';
-import { PAGE_SIZE, filterEstimate, rowSymbols, visibleEvents } from '../src/features/newsletter/earningsRows';
+import { PAGE_SIZE, countryName, filterEstimate, rowSymbols, visibleEvents } from '../src/features/newsletter/earningsRows';
 import { groupByDate } from '../src/features/newsletter/newsletterMath';
 
 const ev = (symbol: string, date = '2026-11-30'): EarningsEvent => ({ symbol, date, epsEstimate: null });
@@ -95,6 +95,41 @@ describe('batching', () => {
     const todo = missingSymbols(wanted, new Map([['KO', 'Coca-Cola']]), new Set(['AAPL']), new Set(['MSFT']));
     expect(todo).toHaveLength(60); // upper-cased, KO / AAPL / MSFT skipped, BRK.B and VOD.L not valid tickers for the app
     expect(todo[0]).toBe('A0');
+    expect(chunk(todo, 25).map((c) => c.length)).toEqual([25, 25, 10]);
+  });
+});
+
+describe('readCountries', () => {
+  it('keeps two-letter codes of the asked symbols, upper-cased, and drops everything else', () => {
+    const res = { status: 'ok' as const, countries: { AAPL: 'us', MSFT: 'USA', KO: '', NVDA: 'US', TSLA: 7 as unknown as string, X: 'U1' }, errors: [], asOf: '' };
+    expect(readCountries(res, ['AAPL', 'MSFT', 'KO', 'TSLA', 'X'])).toEqual({ AAPL: 'US' }); // NVDA was not asked
+    for (const bad of [null, undefined, {}, { countries: null } as never]) expect(readCountries(bad, ['AAPL'])).toEqual({});
+  });
+});
+
+describe('countryName', () => {
+  it('writes the English country name, with no flag', () => {
+    expect(countryName('US')).toBe('United States');
+    expect(countryName('GB')).toBe('United Kingdom');
+    expect(countryName('AE')).toBe('United Arab Emirates');
+  });
+  it('shows the raw code when the platform does not know it or rejects it', () => {
+    for (const code of ['XX', 'ZZ', 'USA', '1', '']) expect(countryName(code)).toBe(code);
+  });
+});
+
+describe('countriesToAsk', () => {
+  const names = (n: number) => Array.from({ length: n }, (_, i) => `t${i}`);
+  it('waits for the names: nothing is asked while they are unanswered or in flight', () => {
+    expect(countriesToAsk(names(3), new Set(), new Set(), new Map(), new Set())).toEqual([]);
+    expect(countriesToAsk(['A', 'B'], new Set(['A', 'B']), new Set(['B']), new Map(), new Set())).toEqual(['A']);
+  });
+  it('skips known and already asked countries, keeps row order, and splits into calls of at most 25', () => {
+    const wanted = [...names(60), 'KO', 'MSFT'];
+    const done = new Set(wanted.map((s) => s.toUpperCase()));
+    const todo = countriesToAsk(wanted, done, new Set(), new Map([['KO', 'US']]), new Set(['MSFT']));
+    expect(todo).toHaveLength(60);
+    expect(todo.slice(0, 2)).toEqual(['T0', 'T1']);
     expect(chunk(todo, 25).map((c) => c.length)).toEqual([25, 25, 10]);
   });
 });

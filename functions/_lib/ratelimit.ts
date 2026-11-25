@@ -1,6 +1,7 @@
 // Per-IP fixed-window limiters. Best effort only: state lives in one isolate's memory, so it resets on restart and is not shared
 // between Cloudflare locations. shortcut: use the Rate Limiting binding if abuse appears.
 // Data endpoints: 60 requests a minute. Search and names (typing fires many): 40 a minute on their own counter, so they cannot eat the data budget.
+// Profiles (up to 25 Finnhub calls each, on a free plan of about 60 a minute): 10 a minute on their own counter.
 // Ask AI (it spends model quota): 5 a minute and 30 an hour, counted separately.
 import { errorJson } from './http';
 
@@ -9,10 +10,11 @@ const windowOf = (limit: number, ms: number): Window => ({ limit, ms, hits: new 
 
 const DATA = windowOf(60, 60_000);
 const SEARCH = windowOf(40, 60_000);
+const PROFILES = windowOf(10, 60_000);
 const ASK_MINUTE = windowOf(5, 60_000);
 const ASK_HOUR = windowOf(30, 3_600_000);
 
-export const clearRateLimit = () => [DATA, SEARCH, ASK_MINUTE, ASK_HOUR].forEach((w) => w.hits.clear());
+export const clearRateLimit = () => [DATA, SEARCH, PROFILES, ASK_MINUTE, ASK_HOUR].forEach((w) => w.hits.clear());
 
 const clientIp = (request: Request) => request.headers.get('CF-Connecting-IP') ?? 'unknown';
 
@@ -42,3 +44,4 @@ const limited = (request: Request, windows: Window[], now: number): Response | n
 export const rateLimited = (request: Request, now = Date.now()): Response | null => limited(request, [DATA], now);
 export const askRateLimited = (request: Request, now = Date.now()): Response | null => limited(request, [ASK_MINUTE, ASK_HOUR], now);
 export const searchRateLimited = (request: Request, now = Date.now()): Response | null => limited(request, [SEARCH], now);
+export const profilesRateLimited = (request: Request, now = Date.now()): Response | null => limited(request, [PROFILES], now);
