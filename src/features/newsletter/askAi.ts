@@ -37,7 +37,13 @@ export const askBody = (question: string, headlines: readonly { title: string; s
 
 // Fixed, friendly text per HTTP status. The server's own message is never shown.
 export const askErrorMessage = (status: number): string =>
-  status === 429 ? 'Slow down a little, try again in a minute.' : status === 503 ? 'AI answers are not set up yet.' : 'The AI is unavailable right now.';
+  status === 429
+    ? 'Slow down a little, try again in a minute.'
+    : status === 503
+      ? 'AI answers are not set up yet.'
+      : status === 502
+        ? 'The AI is busy. Try again in a moment.'
+        : 'The AI is unavailable right now.';
 
 export const parseAskResponse = (raw: unknown): AskResponse | null => {
   const r = raw as Partial<AskResponse> | null;

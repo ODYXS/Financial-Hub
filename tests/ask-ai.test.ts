@@ -40,7 +40,8 @@ describe('askErrorMessage and parseAskResponse', () => {
   it('maps statuses to fixed messages', () => {
     expect(askErrorMessage(429)).toBe('Slow down a little, try again in a minute.');
     expect(askErrorMessage(503)).toBe('AI answers are not set up yet.');
-    for (const s of [0, 400, 403, 500, 502]) expect(askErrorMessage(s)).toBe('The AI is unavailable right now.');
+    expect(askErrorMessage(502)).toBe('The AI is busy. Try again in a moment.');
+    for (const s of [0, 400, 403, 500]) expect(askErrorMessage(s)).toBe('The AI is unavailable right now.');
   });
 
   it('accepts only the documented shape', () => {

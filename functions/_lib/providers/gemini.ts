@@ -8,6 +8,7 @@ export const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 // Generous on purpose: thinking tokens can use part of this cap before any text is written.
 const MAX_OUTPUT_TOKENS = 800;
 const MODEL_RE = /^[A-Za-z0-9._-]{1,64}$/;
+export const GEMINI_RETRY_DELAY_MS = 400;
 
 // The model id goes into the URL path, so anything outside the allowed characters falls back to the default.
 export const geminiModel = (raw: string | undefined): string => (raw && MODEL_RE.test(raw.trim()) ? raw.trim() : GEMINI_DEFAULT_MODEL);
@@ -41,6 +42,15 @@ export const geminiProvider = (env: Env): AiProvider => ({
       contents: [{ role: 'user', parts: [{ text: user }] }],
       generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS, temperature: 0.2 },
     };
-    return parseGemini(await postJson(url, auth.headers, body, signal));
+    const send = async () => parseGemini(await postJson(url, auth.headers, body, signal));
+    try {
+      return await send();
+    } catch (err) {
+      // 500 and 503 are usually a passing overload: one more try of the same request, inside the same time budget. Never on 429, timeouts or bad answers.
+      if (!(err instanceof ProviderError) || (err.message !== 'HTTP 503' && err.message !== 'HTTP 500')) throw err;
+      await new Promise((resolve) => setTimeout(resolve, GEMINI_RETRY_DELAY_MS));
+      if (signal.aborted) throw err;
+      return send();
+    }
   },
 });

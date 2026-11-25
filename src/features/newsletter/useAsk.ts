@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { askBody, askErrorMessage, cleanQuestion, parseAskResponse, placeQuestion, STARTERS } from './askAi';
 import type { AskEntry } from './askAi';
 
-const TIMEOUT_MS = 20000; // the server tries two models with 6 s each, so this only catches a dead connection
+const TIMEOUT_MS = 25000; // the server's worst case is about 18.5 s (snapshot, Gemini, Groq), so this only catches a dead connection
 
 type Headline = { title: string; source?: string };
 
