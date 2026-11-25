@@ -14,7 +14,7 @@ import { seedName, useNames } from './data/useNames';
 import type { MutationResult, RowsStatus } from './data/useOwnedRows';
 import { useSymbolHistory } from './data/usePortfolioHistory';
 import { SEARCH_MAX } from './data/useSymbolSearch';
-import { trendTone } from './evolutionMath';
+import { changeTone, trendTone } from './evolutionMath';
 import { NOT_FOUND_MESSAGE, OFFLINE_MESSAGE } from './marketCheck';
 import { previewHint, Spin } from './MarketHint';
 import { SignedPct } from './Signed';
@@ -116,7 +116,7 @@ export const WatchlistSection = ({ items, quotes, status, error, onAdd, onRemove
                 <span>{q ? <SignedPct value={q.changePct} /> : null}</span>
                 {closes && closes.length > 1 && (
                   <span className="dash-watch-spark" aria-hidden="true">
-                    <Sparkline data={closes} label={`${item.ticker} over the last month`} tone={trendTone(closes)} width={72} height={24} area={false} interactive={false} />
+                    <Sparkline data={closes} label={`${item.ticker} over the last month`} tone={q ? changeTone(q.changePct) : trendTone(closes)} width={72} height={24} area={false} interactive={false} />
                   </span>
                 )}
                 <button className="dash-icon" type="button" aria-label={`Remove ${item.ticker} from watchlist`} aria-disabled={busy !== null || undefined} onClick={() => void remove(item.id)}>

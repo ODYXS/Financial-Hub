@@ -51,6 +51,9 @@ export const lastMonthValues = (points: PortfolioPoint[]): number[] | null => {
   return values.length >= 2 ? values : null;
 };
 
+// the colour of a line that sits next to a signed percent: the same sign as that percent, so the two never disagree (green up, red down, accent level)
+export const changeTone = (changePct: number): SparklineTone => (changePct > 0 ? 'success' : changePct < 0 ? 'danger' : 'accent');
+
 // success when the line ends above where it began, danger when below, accent when level
 export const trendTone = (values: number[]): SparklineTone => {
   const delta = values[values.length - 1] - values[0];

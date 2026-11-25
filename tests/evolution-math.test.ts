@@ -5,7 +5,7 @@ import { portfolioSeries } from '../src/lib/portfolioSeries';
 import type { PortfolioPoint } from '../src/lib/portfolioSeries';
 import { summarise } from '../src/lib/portfolio';
 import type { Position } from '../src/lib/portfolio';
-import { chartPoints, DEFAULT_RANGE, headlineAt, historyPath, lastMonthValues, MAX_POINTS, RANGE_OPTIONS, toLinePoints, trendTone } from '../src/features/dashboard/evolutionMath';
+import { changeTone, chartPoints, DEFAULT_RANGE, headlineAt, historyPath, lastMonthValues, MAX_POINTS, RANGE_OPTIONS, toLinePoints, trendTone } from '../src/features/dashboard/evolutionMath';
 
 const pt = (t: string, value: number, invested = 100): PortfolioPoint => ({ t, value, invested });
 const days = (from: string, n: number, step = 1): PortfolioPoint[] =>
@@ -111,5 +111,13 @@ describe('trendTone', () => {
     expect(trendTone([1, 2, 3])).toBe('success');
     expect(trendTone([3, 5, 2])).toBe('danger');
     expect(trendTone([4, 9, 4])).toBe('accent');
+  });
+});
+
+describe('changeTone', () => {
+  it('follows the sign of the percent next to the line, so they never disagree', () => {
+    expect(changeTone(1.41)).toBe('success');
+    expect(changeTone(-5.01)).toBe('danger');
+    expect(changeTone(0)).toBe('accent');
   });
 });
