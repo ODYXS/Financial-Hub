@@ -1,13 +1,14 @@
 // Newsletter pure helpers: relative and absolute times (including bad dates), source counts and filter, earnings windows, grouping by day,
 // hour labels, EPS text, US-only tickers, and dropping malformed server rows.
 import { describe, expect, it } from 'vitest';
-import type { DigestCard } from '../src/lib/apiTypes';
+import type { DigestCard, DigestSource } from '../src/lib/apiTypes';
 import {
-  absoluteTime, cleanCards, cleanEvents, earningsTickers, filterCards, formatDay, formatEps, groupByDate, hourLabel, newestFirst, relativeTime, sourceCounts,
-  sourceStatusText, windowRange,
+  absoluteTime, cleanCards, cleanEvents, cleanSources, earningsTickers, filterCards, formatDay, formatEps, groupByDate, headlineMix, hourLabel, newestFirst, relativeTime, sourceCounts,
+  sourceStatusText, visibleSources, windowRange,
 } from '../src/features/newsletter/newsletterMath';
 
 const NOW = Date.parse('2026-11-24T12:00:00Z');
+const src = (id: string, kind: DigestSource['kind'], status: DigestSource['status'], count: number, name = id.toUpperCase()): DigestSource => ({ id, name, kind, status, count });
 const card = (id: string, sourceId: DigestCard['sourceId'], publishedAt = '2026-11-24T10:00:00Z'): DigestCard => ({ id, sourceId, source: sourceId.toUpperCase(), title: id, summary: '', url: '', publishedAt });
 
 describe('relativeTime / absoluteTime', () => {
@@ -35,19 +36,31 @@ describe('digest sources', () => {
     expect(sourceCounts(cards).map((s) => [s.sourceId, s.count])).toEqual([['imf', 2], ['grok', 1]]);
     expect(sourceCounts([])).toEqual([]);
   });
-  it('filters by source, all keeps everything', () => {
-    expect(filterCards(cards, 'imf').map((c) => c.id)).toEqual(['a', 'c']);
-    expect(filterCards(cards, 'all')).toHaveLength(3);
-    expect(filterCards(cards, 'x')).toEqual([]);
+  it('filters by kind of source, all keeps everything', () => {
+    const sources: DigestSource[] = [src('imf', 'institution', 'ok', 2), src('grok', 'news', 'ok', 1)];
+    expect(filterCards(cards, sources, 'institution').map((c) => c.id)).toEqual(['a', 'c']);
+    expect(filterCards(cards, sources, 'news').map((c) => c.id)).toEqual(['b']);
+    expect(filterCards(cards, sources, 'all')).toHaveLength(3);
+    expect(filterCards(cards, [], 'news')).toEqual([]);
+  });
+  it('mixes headlines across sources for Ask AI, newest of each source first', () => {
+    const many = [...Array.from({ length: 10 }, (_, i) => card(`bbc${i}`, 'bbc')), card('fed0', 'fed'), card('ecb0', 'ecb'), card('fed1', 'fed')];
+    expect(headlineMix(many, 8).map((c) => c.id)).toEqual(['bbc0', 'fed0', 'ecb0', 'bbc1', 'fed1', 'bbc2', 'bbc3', 'bbc4']);
+    expect(headlineMix(many.slice(0, 3), 8)).toHaveLength(3);
+    expect(headlineMix([], 8)).toEqual([]);
   });
   it('sorts newest first and sinks unreadable dates', () => {
     const sorted = newestFirst([card('bad', 'rss', 'junk'), card('old', 'rss', '2026-11-01T00:00:00Z'), card('new', 'rss', '2026-11-24T00:00:00Z')]);
     expect(sorted.map((c) => c.id)).toEqual(['new', 'old', 'bad']);
   });
-  it('words each status plainly', () => {
-    expect(sourceStatusText({ id: 'grok', name: 'Grok News Advisor', status: 'skipped', count: 0 })).toBe('Grok News Advisor: not connected yet');
-    expect(sourceStatusText({ id: 'imf', name: 'IMF', status: 'ok', count: 1 })).toBe('IMF: live, 1 item');
-    expect(sourceStatusText({ id: 'rss', name: 'RSS', status: 'error', count: 0 })).toBe('RSS: temporarily unavailable');
+  it('lists only live and failing sources, never unconfigured ones', () => {
+    const all = [src('fed', 'institution', 'ok', 8), src('imf', 'institution', 'skipped', 0), src('sec', 'institution', 'error', 0), src('x', 'news', 'skipped', 0)];
+    expect(visibleSources(all).map((s) => s.id)).toEqual(['fed', 'sec']);
+    expect(visibleSources([src('grok', 'news', 'skipped', 0)])).toEqual([]);
+  });
+  it('words each visible status plainly', () => {
+    expect(sourceStatusText(src('fed', 'institution', 'ok', 8, 'Federal Reserve'))).toBe('Federal Reserve 8');
+    expect(sourceStatusText(src('sec', 'institution', 'error', 0, 'SEC'))).toBe('SEC: temporarily unavailable');
   });
 });
 
@@ -115,7 +128,7 @@ describe('cleaning server rows', () => {
   it('drops malformed cards and events, tolerates missing fields', () => {
     const cards = cleanCards([
       { id: '1', sourceId: 'imf', source: 'IMF', title: ' T ', summary: 5, url: null, publishedAt: 'x' },
-      { id: '2', sourceId: 'evil', title: 't' },
+      { id: '2', sourceId: 'Evil <b>', title: 't' },
       null,
       'str',
       { id: '3', sourceId: 'x', title: '' },
@@ -123,6 +136,7 @@ describe('cleaning server rows', () => {
     expect(cards).toHaveLength(1);
     expect(cards[0]).toMatchObject({ title: 'T', summary: '', url: '' });
     expect(cleanCards({})).toEqual([]);
+    expect(cleanSources([{ id: 'fed', name: 'Federal Reserve', kind: 'institution', status: 'ok', count: 3 }, { id: 'old', name: 'Old', status: 'error' }, { id: 'bad', name: 'Bad', status: 'weird' }])).toEqual([{ id: 'fed', name: 'Federal Reserve', kind: 'institution', status: 'ok', count: 3 }, { id: 'old', name: 'Old', kind: 'news', status: 'error', count: 0 }]);
     const events = cleanEvents([{ symbol: ' aapl ', date: '2026-11-25', epsEstimate: 'bad', hour: 7 }, { symbol: '', date: '2026-11-25' }, { symbol: 'X' }, null]);
     expect(events).toEqual([{ symbol: 'AAPL', date: '2026-11-25', epsEstimate: null }]);
   });

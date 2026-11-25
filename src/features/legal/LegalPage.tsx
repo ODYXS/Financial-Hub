@@ -69,6 +69,10 @@ export const LegalPage = () => {
             ))}
           </ul>
           <p>
+            Newsletter headlines, short summaries and links come from the publishers’ public RSS feeds. They belong to those publishers, and every
+            card links back to the original page.
+          </p>
+          <p>
             Data can be delayed, incomplete or wrong, and a source can fail or change without notice. Check the figures at the source before you act on them.
           </p>
           <p>

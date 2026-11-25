@@ -40,6 +40,7 @@ export const grokProvider = (env: Env): NewsDigestProvider => {
   return {
     id: 'grok',
     name: 'Grok News Advisor',
+    kind: 'news',
     configured: url !== null,
     fetchCards: async () => {
       if (!url) return [];

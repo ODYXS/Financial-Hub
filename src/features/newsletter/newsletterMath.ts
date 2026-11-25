@@ -8,14 +8,14 @@ const LOCALE = 'en-GB'; // the UI copy is English; fixed so times read the same 
 export const UNKNOWN_DATE = 'date unknown';
 
 const isStr = (v: unknown): v is string => typeof v === 'string';
-const SOURCE_IDS = ['grok', 'imf', 'oecd', 'x', 'rss'];
+const SOURCE_ID = /^[a-z0-9-]{1,24}$/; // table ids from the server (fed, ecb, ...); anything else is dropped
 const STATUSES = ['ok', 'skipped', 'error'];
 
 // ---- tolerant parsing of server data: drop what is malformed rather than render it ----
 
 export const cleanCards = (raw: unknown): DigestCard[] =>
   (Array.isArray(raw) ? raw : []).flatMap((c: Partial<Record<keyof DigestCard, unknown>> | null) =>
-    c && isStr(c.id) && isStr(c.sourceId) && SOURCE_IDS.includes(c.sourceId) && isStr(c.title) && c.title.trim() !== ''
+    c && isStr(c.id) && isStr(c.sourceId) && SOURCE_ID.test(c.sourceId) && isStr(c.title) && c.title.trim() !== ''
       ? [{ id: c.id, sourceId: c.sourceId as DigestCard['sourceId'], source: isStr(c.source) && c.source.trim() ? c.source.trim() : c.sourceId.toUpperCase(),
           title: c.title.trim(), summary: isStr(c.summary) ? c.summary.trim() : '', url: isStr(c.url) ? c.url : '', publishedAt: isStr(c.publishedAt) ? c.publishedAt : '' }]
       : [],
@@ -24,7 +24,7 @@ export const cleanCards = (raw: unknown): DigestCard[] =>
 export const cleanSources = (raw: unknown): DigestSource[] =>
   (Array.isArray(raw) ? raw : []).flatMap((s: Partial<Record<keyof DigestSource, unknown>> | null) =>
     s && isStr(s.id) && isStr(s.name) && isStr(s.status) && STATUSES.includes(s.status)
-      ? [{ id: s.id, name: s.name, status: s.status as DigestSource['status'], count: typeof s.count === 'number' && Number.isFinite(s.count) ? s.count : 0 }]
+      ? [{ id: s.id, name: s.name, kind: s.kind === 'institution' ? 'institution' : 'news', status: s.status as DigestSource['status'], count: typeof s.count === 'number' && Number.isFinite(s.count) ? s.count : 0 }]
       : [],
   );
 
@@ -76,15 +76,34 @@ export const sourceCounts = (cards: DigestCard[]): SourceCount[] => {
   return [...seen.values()];
 };
 
-export const filterCards = (cards: DigestCard[], sourceId: string): DigestCard[] => (sourceId === 'all' ? cards : cards.filter((c) => c.sourceId === sourceId));
+// filter is 'all' or a source kind ('institution' | 'news'); a card belongs to the kind of its source
+export const filterCards = (cards: DigestCard[], sources: DigestSource[], filter: string): DigestCard[] => {
+  if (filter === 'all') return cards;
+  const ids = new Set(sources.filter((s) => s.kind === filter).map((s) => s.id));
+  return cards.filter((c) => ids.has(c.sourceId));
+};
+
+// Up to `max` cards taking the newest of each source in turn, so Ask AI sees a mix and not eight headlines from one feed.
+export const headlineMix = (cards: DigestCard[], max: number): DigestCard[] => {
+  const by = new Map<string, DigestCard[]>();
+  for (const c of cards) by.set(c.sourceId, [...(by.get(c.sourceId) ?? []), c]);
+  const lanes = [...by.values()];
+  const out: DigestCard[] = [];
+  for (let round = 0; out.length < max && lanes.some((l) => l.length > round); round++) {
+    for (const lane of lanes) if (lane[round] && out.length < max) out.push(lane[round] as DigestCard);
+  }
+  return out;
+};
 
 // newest first; cards with an unreadable date sink to the end, order otherwise kept (stable sort)
 export const newestFirst = (cards: DigestCard[]): DigestCard[] =>
   [...cards].sort((a, b) => (parse(b.publishedAt) ?? -Infinity) - (parse(a.publishedAt) ?? -Infinity) || 0);
 
-// plain-words line for one source in the status strip
-export const sourceStatusText = (s: DigestSource): string =>
-  s.status === 'ok' ? `${s.name}: live, ${s.count} ${s.count === 1 ? 'item' : 'items'}` : s.status === 'skipped' ? `${s.name}: not connected yet` : `${s.name}: temporarily unavailable`;
+// Sources worth showing: live ones and failing ones. A source nobody configured ('skipped') is not listed.
+export const visibleSources = (sources: DigestSource[]): DigestSource[] => sources.filter((s) => s.status !== 'skipped');
+
+// plain-words text for one visible source in the sources line; the dot colour says live or not
+export const sourceStatusText = (s: DigestSource): string => (s.status === 'ok' ? `${s.name} ${s.count}` : `${s.name}: temporarily unavailable`);
 
 // ---- earnings ----
 

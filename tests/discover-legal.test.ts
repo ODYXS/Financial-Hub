@@ -20,7 +20,7 @@ describe('profile links', () => {
 describe('legal sources', () => {
   it('names every upstream source with a use and a status', () => {
     const names = SOURCES.map((s) => s.name).join('|');
-    for (const name of ['Finnhub', 'Stooq', 'Twelve Data', 'Yahoo Finance', 'Frankfurter', 'Grok News Advisor', 'IMF', 'OECD', 'Google Gemini', 'Groq']) expect(names).toContain(name);
+    for (const name of ['Finnhub', 'Stooq', 'Twelve Data', 'Yahoo Finance', 'Frankfurter', 'Grok News Advisor', 'IMF', 'OECD', 'Federal Reserve', 'European Central Bank', 'Bank of England', 'Bank for International Settlements', 'Securities and Exchange Commission', 'BBC', 'CNBC', 'Google Gemini', 'Groq']) expect(names).toContain(name);
     for (const s of SOURCES) expect(s.use && s.status).toBeTruthy();
   });
 

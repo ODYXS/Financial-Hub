@@ -1,5 +1,5 @@
 // Facts the Legal page prints. Bump LAST_UPDATED (ISO date) whenever the notice or a data source changes.
-export const LAST_UPDATED = '2026-11-24';
+export const LAST_UPDATED = '2026-11-25';
 
 export type DataSource = { name: string; use: string; status: string };
 
@@ -13,7 +13,15 @@ export const SOURCES: DataSource[] = [
   { name: 'Grok News Advisor', use: 'AI-generated news summaries, when it is connected.', status: 'AI summaries can be wrong.' },
   { name: 'Google Gemini API', use: 'Ask AI answers on the newsletter page. Your question and up to eight digest headlines are sent to it to write the answer.', status: 'Tried first, when the operator has set a key. AI answers can be wrong.' },
   { name: 'Groq', use: 'Ask AI answers when Gemini is unavailable. It receives the same question and headlines.', status: 'A fallback, used only when the operator has set a key. AI answers can be wrong.' },
-  { name: 'IMF and OECD public RSS feeds', use: 'Headlines and publisher summaries in the newsletter.', status: 'Currently the OECD Economics Department blog Ecoscope. The IMF is added when a feed is available.' },
+  { name: 'Federal Reserve', use: 'Newsletter headlines, short summaries and links: the press releases from its public RSS feed.', status: 'A free feed. The text belongs to the publisher and each card links back to it.' },
+  { name: 'European Central Bank (ECB)', use: 'Newsletter headlines, short summaries and links: the press releases, speeches and interviews from its public RSS feed.', status: 'A free feed. The text belongs to the publisher and each card links back to it.' },
+  { name: 'Bank of England', use: 'Newsletter headlines, short summaries and links: the news from its public RSS feed.', status: 'A free feed. The text belongs to the publisher and each card links back to it.' },
+  { name: 'Bank for International Settlements (BIS)', use: 'Newsletter headlines, short summaries and links: the media releases from its public RSS feed.', status: 'A free feed. The text belongs to the publisher and each card links back to it.' },
+  { name: 'US Securities and Exchange Commission (SEC)', use: 'Newsletter headlines, short summaries and links: the press releases from its public RSS feed.', status: 'A free feed. The text belongs to the publisher and each card links back to it.' },
+  { name: 'OECD', use: 'Newsletter headlines, short summaries and links from the OECD Economics Department blog Ecoscope, through its public RSS feed.', status: 'A free feed. The text belongs to the publisher and each card links back to it.' },
+  { name: 'IMF', use: 'Newsletter headlines from its public RSS feed, when one is set.', status: 'Not connected: the IMF site offers no feed that works for servers.' },
+  { name: 'BBC News (Business)', use: 'Newsletter headlines, short summaries and links from the BBC Business RSS feed.', status: 'A free feed. The text belongs to the BBC and each card links back to it.' },
+  { name: 'CNBC (Finance)', use: 'Newsletter headlines, short summaries and links from the CNBC Finance RSS feed.', status: 'A free feed. The text belongs to CNBC and each card links back to it.' },
 ];
 
 export type StorageItem = { name: string; why: string; group: 'necessary' | 'preferences' };

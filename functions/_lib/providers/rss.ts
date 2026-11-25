@@ -1,8 +1,8 @@
-// Small RSS 2.0 + Atom reader for the digest. No DOMParser in Workers and no dependency, so it scans the text:
+// Small RSS 2.0 + Atom + RSS 1.0 (RDF) reader for the digest. No DOMParser in Workers and no dependency, so it scans the text:
 // indexOf for the item blocks (linear, no backtracking on hostile input), small regexes inside one block.
 // shortcut: not a full XML parser (no namespaces, no nested items); fine for news feeds, swap for a lib if one breaks.
 import { ProviderError } from '../backoff';
-import type { DigestCard, DigestSourceId, NewsDigestProvider } from '../types';
+import type { DigestCard, DigestSourceId, DigestSourceKind, NewsDigestProvider } from '../types';
 import { cardId, cleanText, decodeEntities, fetchBounded, httpsUrl, SUMMARY_MAX, TITLE_MAX, toIso, webLink } from './digestutil';
 
 export const MAX_ITEMS = 15;
@@ -77,7 +77,7 @@ export const fetchFeedCards = async (url: string, sourceId: DigestSourceId, sour
 };
 
 // One named feed. A missing or non-https URL means "not configured" (skipped), so nothing is fetched.
-export const feedProvider = (id: DigestSourceId, name: string, rawUrl: string | undefined): NewsDigestProvider => {
+export const feedProvider = (id: DigestSourceId, name: string, rawUrl: string | undefined, kind: DigestSourceKind = 'news'): NewsDigestProvider => {
   const url = httpsUrl(rawUrl);
-  return { id, name, configured: url !== null, fetchCards: () => (url ? fetchFeedCards(url, id, name) : Promise.resolve([])) };
+  return { id, name, kind, configured: url !== null, fetchCards: () => (url ? fetchFeedCards(url, id, name) : Promise.resolve([])) };
 };

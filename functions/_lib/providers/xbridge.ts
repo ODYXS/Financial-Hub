@@ -56,6 +56,7 @@ export const xProvider = (env: Env): NewsDigestProvider => {
   return {
     id: 'x',
     name: 'X',
+    kind: 'news',
     configured: urls.length > 0 || !!token,
     fetchCards: async () => {
       const jobs = [...urls.map((u) => fetchFeedCards(u, 'x', 'X')), ...(token ? [searchTweets(token, cashtags(env.X_CASHTAGS))] : [])];

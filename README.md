@@ -85,7 +85,7 @@ All server variables are optional: a missing one skips that source, it never bre
 | `X_RSS_URLS` | no | `providers/xbridge.ts` | X bridge feeds `skipped` |
 | `GROK_DIGEST_URL` | no | `providers/grok.ts` | Grok source `skipped` |
 | `IMF_RSS_URL` | no | `digest.ts` | IMF `skipped` (no default feed exists) |
-| `OECD_RSS_URL` | no | `digest.ts` | Default `https://oecdecoscope.blog/feed/` |
+| `OECD_RSS_URL` | no | `digest.ts` | Default `https://oecdecoscope.blog/feed/` (the only default feed with an override; the others are changed in the table in `digest.ts`) |
 | `GEMINI_API_KEY` | no, runtime secret | `providers/gemini.ts` | Gemini skipped; Ask AI uses Groq only. Without either key `/api/ask` answers 503 "AI answers are not set up yet." |
 | `GROQ_API_KEY` | no, runtime secret | `providers/groq.ts` | Groq skipped; no fallback when Gemini fails |
 | `GEMINI_MODEL` | no | `providers/gemini.ts` | Default `gemini-3.5-flash-lite`. Must match `^[A-Za-z0-9._-]{1,64}$`, otherwise the default is used |
@@ -216,17 +216,32 @@ Figures marked "documented" come from comments in this code or the provider docs
 
 ## Newsletter data sources
 
-`GET /api/digest` returns `{ cards, sources, asOf }`: the sources below merged, duplicates by URL dropped, newest first, at most 40 cards. A source that is not configured is reported as `skipped`, one that fails as `error` (a status only, never a reason or URL), and the others still answer. The endpoint returns 502 only when no card came back and every configured source errored. Each source reads at most 15 items and 1 MB with a 5 s timeout, over https only: a redirect that ends on http is an error and URLs with credentials are rejected. All feed text is untrusted: tags are stripped and summaries cut to about 280 characters.
+`GET /api/digest` returns `{ cards, sources, asOf }`: the sources below merged, duplicates by URL dropped, newest first. Each source contributes at most 8 cards (its newest), so a fast news feed cannot push the institutions out, and the merged list holds at most 60 cards (about 35 KB of JSON). `sources` lists every source as `{ id, name, kind, status, count }`: `kind` is `institution` or `news`, `status` is `ok`, `error` (a status only, never a reason or URL) or `skipped` (not configured), and the others still answer. Every feed is fetched in parallel, so one failing source never breaks the rest. The endpoint returns 502 only when no card came back and every configured source errored. Each source reads at most 15 items and 1 MB with a 5 s timeout, over https only: a redirect that ends on http is an error and URLs with credentials are rejected. All feed text is untrusted: tags are stripped and summaries cut to about 280 characters. The parser reads RSS 2.0, Atom and RSS 1.0 (RDF, as the BIS publishes). The default feeds and the optional Grok and X sources use at most 15 subrequests (8 feeds, Grok, up to 5 X feeds and the X API), far below the Workers cap of 50.
+
+**The sources table.** The default keyless sources live in one small table, `FEED_SOURCES` in `functions/_lib/digest.ts`: one line each with `id`, `name`, `kind` and `url`. To remove a source, delete its line. To add one, add a line with a new `id` and an https RSS, Atom or RDF URL (check it with the curl command below first). Only OECD and IMF have an optional env override (`OECD_RSS_URL`, `IMF_RSS_URL`); do not add one per feed.
+
+**The sources line.** Under the digest header the page shows "Sources" and one chip per source that is live (green dot, name and item count) or failing (warning dot, "temporarily unavailable"). Sources nobody configured (Grok, IMF and X until their variables are set) are not listed. A filter row (All, Institutions, News) appears when both kinds have cards. Each card shows its publisher as a badge and a "Read at ..." link. Ask AI receives up to eight headlines picked round-robin across sources (the newest of each source in turn), not eight from one feed.
+
+**Publishers' terms.** Headlines, short summaries and links belong to their publishers and are shown with a link back. Read each publisher's feed terms before relying on a feed: the BBC and CNBC feeds in particular are aimed at personal, non-commercial use, and the owner decides whether they stay. The Legal page says only that the text comes from public RSS feeds and belongs to the publishers, and lists each source; it makes no claim about any licence. Skipped on purpose because of stricter terms: FT, MarketWatch and the Guardian.
 
 `GET /api/earnings?symbols=AAPL,MSFT&scope=mine|market&from=YYYY-MM-DD&to=YYYY-MM-DD` returns `{ status, events, from, to, asOf }` from Finnhub's earnings calendar (US-centric on the free tier). The default window is today to +14 days and a longer one is clamped to 31 days; bad dates or symbols are 400. `scope=mine` requires `symbols` (max 50); `market` (default) returns everything sorted by date, capped at 200. Without `FINNHUB_API_KEY` it answers 200 with `status: "unconfigured"` and no events.
 
-| Source | Needs | Status (checked 2026-11-24) |
-|---|---|---|
-| OECD | nothing (default `https://oecdecoscope.blog/feed/`, override with `OECD_RSS_URL`) | Verified live with curl: valid RSS 2.0 with items. This is the OECD Economics Department blog, not the oecd.org press-release feed: oecd.org answered every `.rss` and `.xml` URL tried with a Cloudflare bot challenge (403) |
-| IMF | `IMF_RSS_URL` | No working feed found, so skipped by default. imf.org returned `{"error":"Blob not found"}` for every RSS path tried and its pages link no feed. Set `IMF_RSS_URL` once a valid feed is known |
-| Grok News Advisor | `GROK_DIGEST_URL` | Adapter only: the bot's real output was never seen. Tested with a hand-written fixture |
-| X via RSS bridge | `X_RSS_URLS` | Parsed like any feed. No bridge verified |
-| X API | `X_BEARER_TOKEN`, optional `X_CASHTAGS` | UNTESTED against the live API (no token). The Free tier does not include recent search (403): the source shows as `error`. The token only travels in the Authorization header |
+| Source | Kind | URL (override variable) | Status (checked 2026-11-25) |
+|---|---|---|---|
+| Federal Reserve | institution | `https://www.federalreserve.gov/feeds/press_all.xml` | RSS 2.0 with a UTF-8 BOM, press releases. Verified with curl (200) |
+| ECB | institution | `https://www.ecb.europa.eu/rss/press.xml` | RSS 2.0, press releases, speeches and interviews, no summaries. Verified with curl (200) |
+| Bank of England | institution | `https://www.bankofengland.co.uk/rss/news` | RSS 2.0, news. Dates end in a bare `Z`, which the parser accepts. Verified with curl (200) |
+| BIS | institution | `https://www.bis.org/doclist/all_pressrels.rss` | RSS 1.0 (RDF), media releases: `rdf:RDF` root, items are siblings of the channel and the date is `dc:date`. The existing parser reads it unchanged. Verified with curl (200) |
+| SEC | institution | `https://www.sec.gov/news/pressreleases.rss` | RSS 2.0, press releases. Verified with curl (200) using the app's descriptive User-Agent |
+| OECD | institution | `https://oecdecoscope.blog/feed/` (`OECD_RSS_URL`) | Valid RSS 2.0. This is the OECD Economics Department blog, not the oecd.org press-release feed: oecd.org answers every server request with a Cloudflare bot challenge (403) |
+| IMF | institution | none (`IMF_RSS_URL`) | No working feed: imf.org answers 403 Access Denied to servers and its pages link no feed. Unconfigured, so it is not shown on the page. Set `IMF_RSS_URL` once a valid feed is known |
+| BBC Business | news | `https://feeds.bbci.co.uk/news/business/rss.xml` | RSS 2.0. Verified with curl (200). Aimed at personal, non-commercial use: read the BBC's terms |
+| CNBC | news | `https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664` | RSS 2.0, finance. Verified with curl (200). Aimed at personal, non-commercial use: read CNBC's terms |
+| Grok News Advisor | news | none (`GROK_DIGEST_URL`) | Adapter only: the bot's real output was never seen. Tested with a hand-written fixture |
+| X via RSS bridge | news | none (`X_RSS_URLS`) | Parsed like any feed. No bridge verified |
+| X API | news | none (`X_BEARER_TOKEN`, optional `X_CASHTAGS`) | UNTESTED against the live API (no token). The Free tier does not include recent search (403): the source shows as `error`. The token only travels in the Authorization header |
+
+Blocked for servers, do not use: imf.org (403), oecd.org (Cloudflare challenge), home.treasury.gov (404). The curl checks above ran from a normal machine, not from Cloudflare's network: some hosts may block Workers, which shows up as `error` in `sources`. Fixtures in `tests/fixtures` (`ecb-press.xml`, `boe-news.xml`, `bis-pressrels-rdf.xml`, `bbc-business.xml`, `cnbc-finance.xml`, `fed-press-all.xml`) are the first items of real responses.
 
 Expected Grok JSON: a bare array or `{ "items": [...] }`, so reshape the bot output to this:
 
@@ -303,7 +318,7 @@ Check these now and then (monthly is a reasonable rhythm), and after any provide
 - [ ] Stooq: known broken for server fetches at the time of writing (challenge page or 404). Re-test `https://stooq.com/q/d/l/?s=mc.fr&i=d`; if it works again, consider moving it up the EU order in `functions/_lib/chain.ts`.
 - [ ] Yahoo unofficial endpoint (`query1.finance.yahoo.com/v8/finance/chart`): it carries US fallback, EU quotes and all recommendations. Watch `/api/quotes` `errors` and a failing `/api/recommendations` (502). Needs the User-Agent header in `providers/yahoo.ts`.
 - [ ] Yahoo search endpoint (`query2.finance.yahoo.com/v1/finance/search`): suggestions and company names. Re-run the curl from `tests/fixtures/yahoo-search-*.json` (with a `User-Agent`) and compare the shape (`quotes[].symbol, shortname, longname, quoteType, exchDisp`). A failing `/api/search` (502) only removes suggestions.
-- [ ] RSS feeds: OECD Ecoscope URL (`oecdecoscope.blog/feed/`), IMF (none available, check whether imf.org published one), any X bridge URLs in `X_RSS_URLS`. Use the curl check above and read `sources` in `/api/digest`.
+- [ ] RSS feeds: every URL in `FEED_SOURCES` (`functions/_lib/digest.ts`), IMF (none available, check whether imf.org published one), any X bridge URLs in `X_RSS_URLS`. Re-read each publisher's feed terms (BBC and CNBC are aimed at personal use). Use the curl check above and read `sources` in `/api/digest`.
 - [ ] Keys: Finnhub and Twelve Data key expiry or revocation. Symptom: US and EU quotes silently fall back to Yahoo, `/api/earnings` or recommendations extras go empty. Free-tier terms can change, so re-read them.
 - [ ] Curated recommendations universe: each symbol in `functions/_lib/recommendations/universe.ts` must still resolve on Yahoo (tickers get renamed or delisted). A missing one just drops from the list.
 - [ ] Frankfurter and ECB: host or path changes (`api.frankfurter.dev/v1`). FX has no fallback, so a break shows as 502 on `/api/fx`.

@@ -43,7 +43,8 @@ export type FxRates = {
   source: string;
 };
 
-export type DigestSourceId = 'grok' | 'imf' | 'oecd' | 'x' | 'rss';
+export type DigestSourceId = string; // table id from digest.ts (fed, ecb, ...), or grok / x
+export type DigestSourceKind = 'institution' | 'news';
 
 export type DigestCard = {
   id: string;
@@ -90,6 +91,7 @@ export type FxProvider = {
 export type NewsDigestProvider = {
   id: DigestSourceId;
   name: string;
+  kind: DigestSourceKind;
   configured: boolean;
   fetchCards: () => Promise<DigestCard[]>;
 };

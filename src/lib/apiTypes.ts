@@ -44,7 +44,8 @@ export type Recommendation = {
 export type RecommendationsResponse = { items: Recommendation[]; asOf: string; disclaimer: string };
 
 // /api/digest: headline cards from the configured sources. A source that is not configured comes back as 'skipped'.
-export type DigestSourceId = 'grok' | 'imf' | 'oecd' | 'x' | 'rss';
+export type DigestSourceId = string;
+export type DigestSourceKind = 'institution' | 'news';
 
 export type DigestCard = {
   id: string;
@@ -56,7 +57,7 @@ export type DigestCard = {
   publishedAt: string; // ISO
 };
 
-export type DigestSource = { id: string; name: string; status: 'ok' | 'skipped' | 'error'; count: number };
+export type DigestSource = { id: string; name: string; kind: DigestSourceKind; status: 'ok' | 'skipped' | 'error'; count: number };
 
 export type DigestResponse = { cards: DigestCard[]; sources: DigestSource[]; asOf: string };
 

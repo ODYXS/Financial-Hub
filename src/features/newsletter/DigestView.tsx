@@ -1,4 +1,4 @@
-// Digest tab view: headline cards, a source filter with counts, a plain status line per source, and loading / error / empty states, plus
+// Digest tab view: headline cards, an All / Institutions / News filter with counts, a sources line (live and failing sources only), and loading / error / empty states, plus
 // Ask AI (useAsk sends the newest loaded headlines as context). Only Grok summaries and Ask AI answers are called AI-generated; every
 // other source's summary is the publisher's own text.
 import { useMemo, useState } from 'react';
@@ -8,11 +8,14 @@ import { safeHttpUrl } from '../dashboard/dashboardMath';
 import { RadioGroup } from '../dashboard/RadioGroup';
 import { AskPreview } from './AskPreview';
 import { ExpandingSearch } from './ExpandingSearch';
-import { absoluteTime, filterCards, newestFirst, relativeTime, sourceCounts, sourceStatusText, UNKNOWN_DATE } from './newsletterMath';
+import { CONTEXT_MAX } from './askAi';
+import { absoluteTime, filterCards, headlineMix, newestFirst, relativeTime, sourceCounts, sourceStatusText, UNKNOWN_DATE, visibleSources } from './newsletterMath';
 import { useAsk } from './useAsk';
 import type { FeedStatus } from './useDigest';
 
 type DigestViewProps = { status: FeedStatus; data: DigestResponse | null; onRetry: () => void; onRefresh: () => void; now?: number };
+
+const KINDS = [{ value: 'institution', label: 'Institutions' }, { value: 'news', label: 'News' }];
 
 const Stamp = ({ iso, now }: { iso: string; now: number }) => {
   const abs = absoluteTime(iso);
@@ -49,12 +52,16 @@ export const DigestView = ({ status, data, onRetry, onRefresh, now = Date.now() 
   const [filter, setFilter] = useState('all');
   const cards = useMemo(() => newestFirst(data?.cards ?? []), [data]);
   const counts = useMemo(() => sourceCounts(cards), [cards]);
-  const active = counts.some((c) => c.sourceId === filter) ? filter : 'all'; // a source that vanished after a refresh falls back to All
-  const shown = filterCards(cards, active);
-  const options = [{ value: 'all', label: `All ${cards.length}` }, ...counts.map((c) => ({ value: c.sourceId, label: `${c.source} ${c.count}` }))];
+  const sources = data?.sources ?? [];
+  const live = visibleSources(sources);
+  const kinds = KINDS.map((k) => ({ ...k, count: filterCards(cards, sources, k.value).length }));
+  const active = kinds.some((k) => k.value === filter && k.count > 0) ? filter : 'all'; // a kind that vanished after a refresh falls back to All
+  const shown = filterCards(cards, sources, active);
+  const options = [{ value: 'all', label: `All ${cards.length}` }, ...kinds.filter((k) => k.count > 0).map((k) => ({ value: k.value, label: `${k.label} ${k.count}` }))];
   const anyGrok = counts.some((c) => c.sourceId === 'grok');
   const noneLive = !!data && data.sources.length > 0 && data.sources.every((s) => s.status !== 'ok');
-  const ai = useAsk(status === 'ready' ? cards : []);
+  const mix = useMemo(() => headlineMix(cards, CONTEXT_MAX), [cards]);
+  const ai = useAsk(status === 'ready' ? mix : []);
 
   return (
     <section className="glass-card lg dash-card" aria-labelledby="nl-digest-title">
@@ -85,16 +92,21 @@ export const DigestView = ({ status, data, onRetry, onRefresh, now = Date.now() 
       )}
       {status === 'ready' && data && (
         <>
-          {data.sources.length > 0 && (
+          {live.length > 0 && (
             <ul className="nl-sources" aria-label="Source status">
-              {data.sources.map((s) => <li key={s.id} className={`nl-src ${s.status}`}><i aria-hidden="true" />{sourceStatusText(s)}</li>)}
+              <li className="nl-src-label" aria-hidden="true">Sources</li>
+              {live.map((s) => (
+                <li key={s.id} className={`nl-src ${s.status}`}>
+                  <i aria-hidden="true" />{sourceStatusText(s)}{s.status === 'ok' && <span className="sr"> items, live</span>}
+                </li>
+              ))}
             </ul>
           )}
           {cards.length === 0 ? (
             <p className="dash-empty-line">{noneLive ? 'No sources are connected yet. Headlines will appear here once they are.' : 'No headlines right now. Check back soon.'}</p>
           ) : (
             <>
-              {counts.length > 1 && <RadioGroup label="Filter by source" value={active} options={options} layout="wrap" onChange={setFilter} />}
+              {options.length > 2 && <RadioGroup label="Filter by kind of source" value={active} options={options} onChange={setFilter} />}
               <ul className="nl-feed">{shown.map((c) => <FeedCard key={c.id} card={c} now={now} />)}</ul>
             </>
           )}

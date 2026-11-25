@@ -1,9 +1,10 @@
-// Proves the newsletter digest: the feed parser (real OECD Ecoscope RSS, Federal Reserve RSS and GitHub Atom fixtures saved
-// 2026-11-24), the hand-written Grok adapter fixture, the X bridge, merge/failure isolation and the /api/digest handler.
+// Proves the newsletter digest: the feed parser (real OECD Ecoscope, Federal Reserve, ECB, Bank of England, BIS (RSS 1.0 / RDF), BBC and
+// CNBC feeds and a GitHub Atom feed, saved 2026-11-24 and 25), the hand-written Grok adapter fixture, the X bridge, the source table,
+// merge, per-source cap and failure isolation, and the /api/digest handler.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onRequestGet as digest } from '../functions/api/digest';
 import { clearMemoryCache } from '../functions/_lib/cache';
-import { allFailed, buildDigest, MAX_CARDS } from '../functions/_lib/digest';
+import { allFailed, buildDigest, digestProviders, FEED_SOURCES, MAX_CARDS, MAX_PER_SOURCE } from '../functions/_lib/digest';
 import { cleanText, truncate } from '../functions/_lib/providers/digestutil';
 import { grokProvider, parseGrokItems } from '../functions/_lib/providers/grok';
 import { feedProvider, MAX_ITEMS, parseFeed } from '../functions/_lib/providers/rss';
@@ -11,6 +12,11 @@ import { buildQuery, cashtags, parseTweets, xProvider } from '../functions/_lib/
 import { clearRateLimit } from '../functions/_lib/ratelimit';
 import type { DigestCard, Env, NewsDigestProvider } from '../functions/_lib/types';
 import atomRaw from './fixtures/github-vite-releases.atom?raw';
+import bbcRaw from './fixtures/bbc-business.xml?raw';
+import bisRaw from './fixtures/bis-pressrels-rdf.xml?raw';
+import boeRaw from './fixtures/boe-news.xml?raw';
+import cnbcRaw from './fixtures/cnbc-finance.xml?raw';
+import ecbRaw from './fixtures/ecb-press.xml?raw';
 import fedRaw from './fixtures/fed-press-all.xml?raw';
 import grokRaw from './fixtures/grok-digest-handwritten.json?raw';
 import ecoscopeRaw from './fixtures/oecd-ecoscope-feed.xml?raw';
@@ -27,7 +33,7 @@ afterEach(() => {
 });
 
 const card = (sourceId: DigestCard['sourceId'], url: string, publishedAt: string): DigestCard => ({ id: url, sourceId, source: sourceId, title: 't', summary: '', url, publishedAt });
-const provider = (id: NewsDigestProvider['id'], fetchCards: () => Promise<DigestCard[]>, configured = true): NewsDigestProvider => ({ id, name: id, configured, fetchCards });
+const provider = (id: NewsDigestProvider['id'], fetchCards: () => Promise<DigestCard[]>, configured = true): NewsDigestProvider => ({ id, name: id, kind: 'news', configured, fetchCards });
 const rss = (items: string) => `<?xml version="1.0"?><rss version="2.0"><channel><title>c</title>${items}</channel></rss>`;
 const item = (title: string, link: string, date = 'Fri, 20 Nov 2026 12:00:00 GMT') => `<item><title>${title}</title><link>${link}</link><pubDate>${date}</pubDate></item>`;
 
@@ -69,6 +75,35 @@ describe('parseFeed', () => {
     const items = parseFeed(fedRaw);
     expect(items).toHaveLength(3);
     expect(items[0]).toMatchObject({ title: 'Federal Reserve announces College Fed Challenge winners', url: 'https://www.federalreserve.gov/newsevents/pressreleases/other20261120b.htm', publishedAt: '2026-11-20T21:15:00.000Z' });
+  });
+  it('reads the real ECB feed (leading spaces in titles, no description)', () => {
+    const items = parseFeed(ecbRaw);
+    expect(items).toHaveLength(3);
+    expect(items[0]).toMatchObject({ title: 'Boris Vujčić: Resilience in an age of shocks: lessons from central and eastern Europe', publishedAt: '2026-11-24T11:00:00.000Z', summary: '' });
+    expect(items[0]?.url).toMatch(/^https:\/\/www\.ecb\.europa\.eu\//);
+  });
+  it('reads the real Bank of England feed (dates ending in a bare Z)', () => {
+    const items = parseFeed(boeRaw);
+    expect(items).toHaveLength(3);
+    expect(items[0]).toMatchObject({ title: 'Daniel E. Pinto appointed to the Bank of England’s Financial Policy Committee', url: 'https://www.bankofengland.co.uk/news/2026/november/daniel-pinto-appointment-fpc', publishedAt: '2026-11-24T16:00:00.000Z' });
+    expect(items[0]?.summary).toBe('Daniel E. Pinto has been appointed as an external member of the Financial Policy Committee.');
+  });
+  it('reads the real BIS RSS 1.0 (RDF) feed: items are siblings of the channel, dates are dc:date', () => {
+    expect(bisRaw).toMatch(/<rdf:RDF/);
+    const items = parseFeed(bisRaw);
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatchObject({ title: 'Basel Committee discusses risks and vulnerabilities faced by global banking system', url: 'https://www.bis.org/media-releases/20261118-basel-committee-discusses-risks-and-vulnerabilities-faced-global-banking-system', publishedAt: '2026-11-18T00:00:00.000Z' });
+    expect(items[0]?.summary).toMatch(/^The Basel Committee on Banking Supervision met in Basel/);
+    expect(items[1]?.publishedAt).toBe('2026-11-10T00:00:00.000Z');
+  });
+  it('reads the real BBC (CDATA, ampersand in the link) and CNBC (items on one line) feeds', () => {
+    const bbc = parseFeed(bbcRaw);
+    expect(bbc).toHaveLength(3);
+    expect(bbc[0]).toMatchObject({ title: "Faisal Islam: Fears over the AI boom haven't gone away", url: 'https://www.bbc.co.uk/news/articles/c6894evgpel5o?at_medium=RSS&at_campaign=rss', publishedAt: '2026-11-24T18:21:43.000Z' });
+    const cnbc = parseFeed(cnbcRaw);
+    expect(cnbc).toHaveLength(3);
+    expect(cnbc[0]).toMatchObject({ title: 'Kalshi daily volume of ‘perps’ trading begins to top its prediction markets', url: 'https://www.cnbc.com/2026/11/24/kalshi-perps-volume-prediction-markets.html', summary: 'The product, the first one beyond event contracts, was introduced in May.' });
+    for (const i of [...bbc, ...cnbc]) expect(i.summary).not.toMatch(/[<>]|&[a-z#0-9]+;/);
   });
   it('reads the real GitHub Atom feed (href links, escaped html content)', () => {
     const items = parseFeed(atomRaw);
@@ -200,16 +235,52 @@ describe('x bridge', () => {
   });
 });
 
+describe('source table', () => {
+  it('has unique ids, https urls without credentials, a valid kind, and env overrides only for OECD and IMF', () => {
+    expect(new Set(FEED_SOURCES.map((f) => f.id)).size).toBe(FEED_SOURCES.length);
+    for (const f of FEED_SOURCES) {
+      expect(['institution', 'news']).toContain(f.kind);
+      expect(f.name).not.toBe('');
+      if (f.url) expect(new URL(f.url)).toMatchObject({ protocol: 'https:', username: '', password: '' });
+      else expect(f.env).toBeDefined(); // no default url: only configurable through its variable
+    }
+    expect(FEED_SOURCES.filter((f) => f.env).map((f) => f.env)).toEqual(['OECD_RSS_URL', 'IMF_RSS_URL']);
+    expect(FEED_SOURCES.length + 2).toBeLessThanOrEqual(15); // feeds plus grok and x stay far below the 50 subrequest cap
+  });
+  it('configures every default feed, skips IMF, Grok and X, and lets the env override a url', () => {
+    const state = (env: Env) => digestProviders(env).map((p) => `${p.id}:${p.configured ? 'on' : 'off'}`);
+    expect(state({})).toEqual(['fed:on', 'ecb:on', 'boe:on', 'bis:on', 'sec:on', 'oecd:on', 'imf:off', 'bbc:on', 'cnbc:on', 'grok:off', 'x:off']);
+    expect(state({ IMF_RSS_URL: 'https://imf.test/feed' })).toContain('imf:on');
+    expect(state({ OECD_RSS_URL: 'http://insecure.test/feed' })).toContain('oecd:off');
+  });
+});
+
 describe('buildDigest', () => {
-  it('dedupes by URL, sorts newest first, caps at 40 and counts per source', async () => {
-    const many = Array.from({ length: 30 }, (_, i) => card('imf', `https://example.com/imf/${i}`, new Date(Date.UTC(2026, 10, 1, 0, i)).toISOString()));
-    const other = [card('oecd', 'https://example.com/imf/0', '2026-11-30T00:00:00.000Z'), ...Array.from({ length: 20 }, (_, i) => card('oecd', `https://example.com/o/${i}`, new Date(Date.UTC(2026, 10, 10, 0, i)).toISOString()))];
-    const d = await buildDigest([provider('imf', async () => many), provider('oecd', async () => other)]);
-    expect(d.cards).toHaveLength(MAX_CARDS);
-    expect(new Set(d.cards.map((c) => c.url)).size).toBe(MAX_CARDS);
+  it('dedupes by URL (first source wins), sorts newest first and counts per source', async () => {
+    const a = [card('imf', 'https://example.com/same#top', '2026-11-20T00:00:00.000Z'), card('imf', 'https://example.com/a', '2026-11-10T00:00:00.000Z')];
+    const b = [card('oecd', 'https://example.com/same', '2026-11-30T00:00:00.000Z'), card('oecd', 'https://example.com/b', '2026-11-25T00:00:00.000Z')];
+    const d = await buildDigest([provider('imf', async () => a), provider('oecd', async () => b)]);
+    expect(d.cards.map((c) => c.url)).toEqual(['https://example.com/b', 'https://example.com/same#top', 'https://example.com/a']);
+    expect(d.sources.map((s) => [s.id, s.kind, s.status, s.count])).toEqual([['imf', 'news', 'ok', 2], ['oecd', 'news', 'ok', 1]]);
+  });
+  it("caps each source at 8 cards so a fast feed cannot push the others out, keeping each source's newest", async () => {
+    const fast = Array.from({ length: 15 }, (_, i) => card('bbc', `https://example.com/bbc/${i}`, new Date(Date.UTC(2026, 10, 25, 0, i)).toISOString()));
+    const slow = Array.from({ length: 3 }, (_, i) => card('fed', `https://example.com/fed/${i}`, new Date(Date.UTC(2026, 10, 1, 0, i)).toISOString()));
+    const d = await buildDigest([provider('bbc', async () => fast), provider('fed', async () => slow)]);
+    expect(MAX_PER_SOURCE).toBe(8);
+    expect(d.sources.map((s) => [s.id, s.count])).toEqual([['bbc', 8], ['fed', 3]]);
+    expect(d.cards.filter((c) => c.sourceId === 'bbc').map((c) => c.url.split('/').pop())).toEqual(['14', '13', '12', '11', '10', '9', '8', '7']);
     expect(d.cards.map((c) => c.publishedAt)).toEqual([...d.cards.map((c) => c.publishedAt)].sort().reverse());
-    expect(d.cards[0]?.url).toBe('https://example.com/o/19');
-    expect(d.sources.map((s) => [s.id, s.status, s.count])).toEqual([['imf', 'ok', 20], ['oecd', 'ok', 20]]);
+  });
+  it('caps the merged list at the total limit, still newest first', async () => {
+    const ids = Array.from({ length: 10 }, (_, k) => `s${k}`);
+    const providers = ids.map((id, k) => provider(id, async () => Array.from({ length: 12 }, (_, i) => card(id, `https://example.com/${id}/${i}`, new Date(Date.UTC(2026, 10, 1, k, i)).toISOString()))));
+    const d = await buildDigest(providers);
+    expect(d.cards).toHaveLength(MAX_CARDS);
+    expect(MAX_CARDS).toBe(60);
+    expect(d.cards.map((c) => c.publishedAt)).toEqual([...d.cards.map((c) => c.publishedAt)].sort().reverse());
+    for (const s of d.sources) expect(s.count).toBeLessThanOrEqual(MAX_PER_SOURCE);
+    expect(d.sources.some((s) => s.count > 0 && s.count < MAX_PER_SOURCE)).toBe(true); // the oldest source lost its tail to the total cap
   });
   it('isolates failures and reports skipped sources', async () => {
     const d = await buildDigest([
@@ -232,41 +303,71 @@ describe('buildDigest', () => {
 
 const call = (env: Env = {}) => digest({ request: new Request('https://hub.test/api/digest'), env } as unknown as Parameters<typeof digest>[0]) as Promise<Response>;
 
+// Answers each default feed with its saved real response; SEC (no fixture) and anything unknown is "down".
+const FEEDS: [string, string][] = [['federalreserve.gov', fedRaw], ['ecb.europa.eu', ecbRaw], ['bankofengland.co.uk', boeRaw], ['bis.org', bisRaw], ['oecdecoscope.blog', ecoscopeRaw], ['bbci.co.uk', bbcRaw], ['cnbc.com', cnbcRaw]];
+const live = (url: string): Response => {
+  const hit = FEEDS.find(([host]) => url.includes(host));
+  return hit ? new Response(hit[1]) : new Response('down', { status: 503 });
+};
+
+type Body = { cards: DigestCard[]; sources: { id: string; name: string; kind: string; status: string; count: number }[]; asOf: string };
+
 describe('GET /api/digest', () => {
-  it('returns the OECD feed by default, reports the other sources as skipped and caches 30 min', async () => {
-    const fetchMock = vi.fn(async (_url: string) => new Response(ecoscopeRaw));
+  it('returns the default feeds, tells live from failing from unconfigured sources and caches', async () => {
+    const fetchMock = vi.fn(async (url: string) => live(url));
     vi.stubGlobal('fetch', fetchMock);
     const res = await call();
-    const body = (await res.json()) as { cards: DigestCard[]; sources: { id: string; status: string; count: number }[]; asOf: string };
+    const body = (await res.json()) as Body;
     expect(res.status).toBe(200);
-    expect(res.headers.get('Cache-Control')).toBe('public, max-age=1800');
-    expect(body.cards).toHaveLength(2);
+    expect(res.headers.get('Cache-Control')).toBe('public, max-age=60'); // SEC failed, so browsers re-check sooner
     expect(body.asOf).toBe('2026-12-01T00:00:00.000Z');
     expect(body.sources).toEqual([
-      { id: 'grok', name: 'Grok News Advisor', status: 'skipped', count: 0 },
-      { id: 'imf', name: 'IMF', status: 'skipped', count: 0 },
-      { id: 'oecd', name: 'OECD', status: 'ok', count: 2 },
-      { id: 'x', name: 'X', status: 'skipped', count: 0 },
+      { id: 'fed', name: 'Federal Reserve', kind: 'institution', status: 'ok', count: 3 },
+      { id: 'ecb', name: 'ECB', kind: 'institution', status: 'ok', count: 3 },
+      { id: 'boe', name: 'Bank of England', kind: 'institution', status: 'ok', count: 3 },
+      { id: 'bis', name: 'BIS', kind: 'institution', status: 'ok', count: 2 },
+      { id: 'sec', name: 'SEC', kind: 'institution', status: 'error', count: 0 },
+      { id: 'oecd', name: 'OECD', kind: 'institution', status: 'ok', count: 2 },
+      { id: 'imf', name: 'IMF', kind: 'institution', status: 'skipped', count: 0 },
+      { id: 'bbc', name: 'BBC Business', kind: 'news', status: 'ok', count: 3 },
+      { id: 'cnbc', name: 'CNBC', kind: 'news', status: 'ok', count: 3 },
+      { id: 'grok', name: 'Grok News Advisor', kind: 'news', status: 'skipped', count: 0 },
+      { id: 'x', name: 'X', kind: 'news', status: 'skipped', count: 0 },
     ]);
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://oecdecoscope.blog/feed/');
-    await call();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-  it('merges configured sources and one failing source does not break the response', async () => {
-    const env: Env = { GROK_DIGEST_URL: 'https://bot.test/out.json', IMF_RSS_URL: 'https://imf.test/feed', OECD_RSS_URL: 'https://oecd.test/feed' };
-    vi.stubGlobal('fetch', async (url: string) => (url.includes('bot.test') ? new Response(grokRaw) : url.includes('imf.test') ? new Response('nope', { status: 500 }) : new Response(fedRaw)));
-    const res = await call(env);
-    const body = (await res.json()) as { cards: DigestCard[]; sources: { id: string; status: string }[] };
-    expect(res.status).toBe(200);
-    expect(res.headers.get('Cache-Control')).toBe('public, max-age=60');
-    expect(body.sources.map((s) => `${s.id}:${s.status}`)).toEqual(['grok:ok', 'imf:error', 'oecd:ok', 'x:skipped']);
-    expect(body.cards).toHaveLength(6);
+    expect(body.cards).toHaveLength(19);
+    expect(new Set(body.cards.map((c) => c.sourceId)).size).toBe(7);
+    expect(body.cards.find((c) => c.sourceId === 'bis')?.source).toBe('BIS');
     const dates = body.cards.map((c) => c.publishedAt);
     expect(dates).toEqual([...dates].sort().reverse());
+    const urls = fetchMock.mock.calls.map((c) => c[0]);
+    expect(urls).toHaveLength(8);
+    expect(urls).toContain('https://oecdecoscope.blog/feed/');
+    for (const u of urls) expect(u).toMatch(/^https:\/\//);
+    await call();
+    expect(fetchMock).toHaveBeenCalledTimes(8);
   });
-  it('answers 200 with no cards when every source is skipped', async () => {
-    vi.stubGlobal('fetch', vi.fn());
-    const res = await call({ OECD_RSS_URL: 'http://insecure.test/feed' });
+  it('caches 30 min when every source is fine', async () => {
+    vi.stubGlobal('fetch', async () => new Response(ecoscopeRaw));
+    const res = await call();
+    expect(res.headers.get('Cache-Control')).toBe('public, max-age=1800');
+  });
+  it('merges optional sources and env overrides, and one failing source does not break the response', async () => {
+    const env: Env = { GROK_DIGEST_URL: 'https://bot.test/out.json', IMF_RSS_URL: 'https://imf.test/feed', OECD_RSS_URL: 'https://oecd.test/feed' };
+    const fetchMock = vi.fn(async (url: string) => (url.includes('bot.test') ? new Response(grokRaw) : url.includes('imf.test') ? new Response('nope', { status: 500 }) : url.includes('oecd.test') ? new Response(ecoscopeRaw) : live(url)));
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await call(env);
+    const body = (await res.json()) as Body;
+    expect(res.status).toBe(200);
+    expect(body.sources.map((s) => `${s.id}:${s.status}`)).toEqual(['fed:ok', 'ecb:ok', 'boe:ok', 'bis:ok', 'sec:error', 'oecd:ok', 'imf:error', 'bbc:ok', 'cnbc:ok', 'grok:ok', 'x:skipped']);
+    expect(fetchMock.mock.calls.map((c) => c[0])).not.toContain('https://oecdecoscope.blog/feed/');
+    expect(body.cards).toHaveLength(22);
+    const dates = body.cards.map((c) => c.publishedAt);
+    expect(dates).toEqual([...dates].sort().reverse());
+    expect(JSON.stringify(body)).not.toMatch(/imf\.test|bot\.test|nope/); // an error carries no reason or URL
+  });
+  it('answers 200 with no cards when every feed is empty', async () => {
+    vi.stubGlobal('fetch', async () => new Response(rss('')));
+    const res = await call();
     expect(res.status).toBe(200);
     expect(((await res.json()) as { cards: unknown[] }).cards).toEqual([]);
   });

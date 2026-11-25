@@ -11,8 +11,9 @@
 .nl-controls{display:grid;gap:var(--sp-4)}
 .nl-controls>*{min-width:0}
 
-/* source status strip: one plain sentence per source; the dot repeats the state but the words carry it */
+/* sources line: live and failing sources only, name and item count; an error reads "temporarily unavailable"; the dot repeats the state */
 .nl-sources{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-4);color:var(--muted);font-size:.82rem}
+.nl-src-label{color:var(--ink);font-weight:var(--w-semibold)}
 .nl-src{display:inline-flex;align-items:center;gap:var(--sp-2);min-width:0;overflow-wrap:anywhere}
 .nl-src i{width:var(--sp-2);height:var(--sp-2);flex:none;border-radius:50%;background:var(--muted)}
 .nl-src.ok i{background:var(--gain)}
