@@ -235,7 +235,8 @@ describe('POST /api/ask chain', () => {
     expect(res.status).toBe(502);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     expect(res.headers.get('Retry-After')).toBeNull();
-    expect(JSON.parse(text)).toEqual({ error: 'The AI is unavailable right now. Try again in a minute.' });
+    // `tried` carries only the fixed status codes, so a bad key can be told from a busy provider
+    expect(JSON.parse(text)).toEqual({ error: 'The AI is unavailable right now. Try again in a minute.', tried: ['gemini: HTTP 500', 'groq: HTTP 429'] });
     expectNoSecret(text);
   });
 

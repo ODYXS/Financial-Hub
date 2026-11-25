@@ -1,5 +1,6 @@
 // Ask AI: request validation, the prompt, and the provider chain (Gemini, then Groq). Like chain.ts, the caller never knows which
 // model answered beyond the provider id. Questions and headlines are untrusted: they are cleaned here and fenced off in the prompt.
+import { ProviderError } from './backoff';
 import { geminiProvider } from './providers/gemini';
 import { groqProvider } from './providers/groq';
 import { truncate } from './providers/digestutil';
@@ -82,6 +83,7 @@ export const runAiChain = async (
   system: string,
   user: string,
   timeoutMs = ATTEMPT_TIMEOUT_MS,
+  trace: string[] = [], // one short, fixed-text line per failed attempt ("gemini: HTTP 429"), so a 502 can say why; never upstream text or a key
 ): Promise<{ answer: string; provider: AiProviderId } | null> => {
   for (const p of providers) {
     if (!p.configured) continue;
@@ -92,8 +94,10 @@ export const runAiChain = async (
     try {
       const answer = cleanAnswer(await Promise.race([p.answer(system, user, ctrl.signal), timedOut]));
       if (answer) return { answer, provider: p.id };
-    } catch {
-      // timeout, HTTP error, blocked or empty answer: try the next provider
+      trace.push(`${p.id}: empty answer`);
+    } catch (err) {
+      // timeout, HTTP error, blocked or empty answer: try the next provider. ProviderError texts are fixed ("HTTP 429", "prompt blocked").
+      trace.push(`${p.id}: ${err instanceof ProviderError ? err.message : 'timeout'}`);
     } finally {
       clearTimeout(timer);
     }

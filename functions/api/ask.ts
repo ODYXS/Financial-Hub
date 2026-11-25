@@ -56,7 +56,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!ask) return errorJson(400, 'Invalid request. The question must be 3 to 500 characters.');
   const providers = aiProvidersFor(env);
   if (!providers.some((p) => p.configured)) return errorJson(503, 'AI answers are not set up yet.');
-  const result = await runAiChain(providers, SYSTEM, buildUserMessage(ask));
-  if (!result) return errorJson(502, 'The AI is unavailable right now. Try again in a minute.');
+  const trace: string[] = [];
+  const result = await runAiChain(providers, SYSTEM, buildUserMessage(ask), undefined, trace);
+  // `tried` holds only fixed codes per provider ("gemini: HTTP 429"), enough to tell a bad key from a busy provider
+  if (!result) return json({ error: 'The AI is unavailable right now. Try again in a minute.', tried: trace }, 0, 502);
   return json({ ...result, disclaimer: DISCLAIMER }, 0);
 };
