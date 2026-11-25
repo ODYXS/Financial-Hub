@@ -227,33 +227,58 @@ html.rh .dash-hint.bad{color:var(--loss);font-weight:var(--w-semibold)}
 .dash-bone-block{width:100%;height:360px;max-height:70vw;border-radius:var(--r-in)}
 .dash-swatch{width:var(--ic-sm);height:var(--ic-sm);border-radius:var(--r-xs);box-shadow:0 0 0 var(--bw) var(--hair)}
 
-/* recommendations */
-.dash-recs{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:var(--sp-4)}
+/* recommendations: a short card (name, type, price, one line), "Details" opens the rest. Cards keep their own height (align-items:start). */
+.dash-rec-intro{display:grid;gap:var(--sp-1)}
+.dash-rec-intro p{margin:0}
+.dash-disc{font-size:.82rem}
+.dash-filters{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--sp-3)}
+.dash-filters>.dash-radio{flex:1 1 240px;width:auto;max-width:var(--dock-max)}
+.dash-recs-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2)}
+.dash-recs-bar p{margin:0}
+.dash-recs{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));align-items:start;gap:var(--sp-4)}
 .dash-rec{min-width:0;padding:var(--tile-pad);border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow);display:flex;flex-direction:column;gap:var(--sp-3)}
-.dash-skel{min-height:200px}
+.dash-skel{min-height:140px}
 .dash-rec-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--sp-2)}
 .dash-rec-name{min-width:0;display:flex;flex-direction:column}
 .dash-rec-name>*{overflow-wrap:anywhere}
 .dash-badges{display:inline-flex;flex:none;gap:var(--sp-1)}
+.dash-rec-row{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--sp-1) var(--sp-3)}
 .dash-rec-price{margin:0;font-size:1.5rem;font-weight:var(--w-semibold);letter-spacing:-.02em;overflow-wrap:anywhere}
-.dash-vol{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2);font-size:.9rem}
+.dash-swing{display:inline-flex;align-items:center;gap:var(--sp-2);color:var(--muted);font-size:.82rem;font-weight:var(--w-semibold);white-space:nowrap}   /* neutral and accent only: volatility is not a gain or a loss */
 .dash-meter{display:inline-flex;align-items:flex-end;gap:var(--sp-1)}
-.dash-meter i{width:var(--sp-2);border-radius:var(--r-xs);background:color-mix(in oklab,var(--ink) 22%,transparent)}
+.dash-meter i{width:var(--sp-1);border-radius:var(--r-xs);background:color-mix(in oklab,var(--ink) 22%,transparent)}
 .dash-meter i:nth-child(1){height:var(--sp-2)}
 .dash-meter i:nth-child(2){height:var(--sp-3)}
 .dash-meter i:nth-child(3){height:var(--sp-4)}
 .dash-meter i.on{background:var(--accent)}
+.dash-rec-sum{margin:0;overflow-wrap:anywhere}
+.dash-rec-btn{align-self:flex-start;min-height:40px;padding:0 var(--sp-3) 0 var(--sp-4);display:inline-flex;align-items:center;gap:var(--sp-2);border:0;border-radius:var(--r-pill);background:transparent;box-shadow:inset 0 0 0 var(--bw) var(--hair);color:var(--ink);font:inherit;font-size:.9rem;font-weight:var(--w-semibold);cursor:pointer}
+.dash-rec-btn:focus{outline:none}
+.dash-rec-btn:focus-visible{outline:2px solid color-mix(in oklab,var(--ink) 75%,transparent);outline-offset:2px}
+@media (hover:hover){.dash-rec-btn:hover{background:color-mix(in oklab,var(--accent) 10%,transparent)}}
+.dash-rec-arrow{width:var(--ic-md);height:var(--ic-md);flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dash-rec-btn[aria-expanded="true"] .dash-rec-arrow{transform:rotate(180deg)}
+.dash-rec-more{display:grid;grid-template-rows:0fr;visibility:hidden;margin-top:calc(var(--sp-3) * -1)}   /* closed: no gap, out of the tab order */
+.dash-rec-more.is-open{grid-template-rows:1fr;visibility:visible;margin-top:0}
+.dash-rec-more-in{min-height:0;overflow:hidden}
+.dash-rec-body{display:grid;gap:var(--sp-3);padding:var(--sp-1) var(--sp-2)}   /* the side room keeps the marker and focus rings from being clipped */
+.dash-rec-body>*{margin:0;min-width:0}
+.dash-rec-facts{display:grid;gap:var(--sp-1);font-size:.9rem}
+.dash-rec-facts p{margin:0}
+@media (prefers-reduced-motion:no-preference){
+  .dash-rec-more{transition:grid-template-rows var(--dur-2) var(--ease),margin-top var(--dur-2) var(--ease),visibility 0s linear var(--dur-2)}
+  .dash-rec-more.is-open{transition:grid-template-rows var(--dur-2) var(--ease),margin-top var(--dur-2) var(--ease),visibility 0s}
+  .dash-rec-arrow{transition:transform var(--dur-1) var(--ease)}
+}
 .dash-range{display:grid;gap:var(--sp-2)}
 .dash-track{position:relative;height:var(--sp-2);border-radius:var(--r-pill);background:color-mix(in oklab,var(--ink) 22%,transparent)}
 .dash-marker{position:absolute;top:50%;width:var(--ic-sm);height:var(--ic-sm);margin:calc(var(--ic-sm) / -2) 0 0 calc(var(--ic-sm) / -2);border-radius:50%;background:var(--accent);box-shadow:0 0 0 var(--bw-strong) var(--room)}
 .dash-range-ends{display:flex;justify-content:space-between;gap:var(--sp-2);font-size:.82rem;color:var(--muted)}
-.dash-rationale{margin:0;font-size:.92rem}
 .dash-chips{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:var(--sp-1)}
 .dash-chip{padding:0 var(--sp-2);border-radius:var(--r-pill);box-shadow:inset 0 0 0 var(--bw) var(--hair);font-size:.78rem;font-weight:var(--w-semibold)}
 .dash-news{margin:0;padding:0;list-style:none;display:grid;gap:var(--sp-2);font-size:.88rem}
 .dash-news li{display:flex;flex-direction:column}
 .dash-news a{color:var(--ink);overflow-wrap:anywhere}
-.dash-disc{margin:auto 0 0;color:var(--muted);font-size:.78rem}
 .dash-asof{margin:0;text-align:right}
 
 /* company names next to tickers: muted, one line, cut with an ellipsis so rows keep their balance */
