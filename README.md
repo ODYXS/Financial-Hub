@@ -289,6 +289,10 @@ The owner's Grok bot runs inside the Grok app: it has no API and no web address 
 
 **Seeing it without Supabase.** Run `npm run dev` and open `/dev/newsletter`: the Grok panel runs on fake briefs, with an owner/visitor toggle, a "none" option for the empty state, and a fake publish result (success or refused) for the dialog. It is development only and absent from the production build.
 
+### Daily reset
+
+`supabase/migrations/0005_grok_brief_daily_reset.sql` schedules a Supabase pg_cron job that deletes every Grok brief at 11:55 Paris time each day, so the owner posts a fresh one afterwards (a brief posted before 11:55 is deleted at 11:55). pg_cron runs in UTC, so the job fires at 09:55 and 10:55 UTC and the delete only acts when the Paris clock reads 11:55 (correct in summer and winter time). Run it once in the SQL editor after enabling Cron (Integrations, Cron). Check it with `select * from cron.job;` and the run history with `select * from cron.job_run_details order by start_time desc limit 5;`. Stop it with `select cron.unschedule('grok-brief-daily-reset');`. It is a database job, not part of the Worker, so a deploy does not touch it.
+
 ## Ask AI
 
 The newsletter page has an Ask AI button in the digest header and three answer cards under it (one open at a time). Typing a question and pressing Enter (or the send button), picking a suggestion, or opening a starter card sends `POST /api/ask` with `{ question, context }`: the question plus, once the digest has loaded, up to eight of its newest headlines (title and source only). The answer shows as plain text in a card, with the line "AI-generated. Informational only. Not financial advice." A new question aborts the one in flight, and a late answer to an older question is ignored. Nothing is stored, on the server or in the browser.
