@@ -36,12 +36,14 @@
 .nl-facts{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:baseline;gap:var(--sp-2) var(--sp-4)}
 .nl-f{display:contents}
 .nl-f dt{color:var(--muted);font-size:.78rem;font-weight:var(--w-medium);letter-spacing:.06em;text-transform:uppercase}
-.nl-f dd{margin:0;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--sp-1) var(--sp-2);font-weight:var(--w-semibold);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+/* the value always has its own line and the note or Beat / Missed badge sits under it, so a currency code arriving in front of the number never re-wraps the row */
+.nl-f dd{margin:0;min-width:0;display:grid;justify-items:start;gap:var(--sp-1);font-weight:var(--w-semibold);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.nl-f[data-f^="eps"] dd,.nl-f[data-f^="rev"] dd{white-space:nowrap} /* the thin space after a currency code is a break opportunity: keep code and number together */
 .nl-none{color:var(--muted);font-weight:var(--w-regular)}
 .nl-sub{color:var(--muted);font-size:.82rem;font-weight:var(--w-regular)}
 
 /* Beat / Missed / In line against the estimate: colour, an arrow or equals sign and the words */
-.nl-res{display:inline-flex;align-items:center;gap:var(--sp-1);padding:0 var(--sp-2);border-radius:var(--r-pill);font-size:.78rem;font-weight:var(--w-semibold);white-space:nowrap}
+.nl-res{display:inline-flex;align-items:center;gap:var(--sp-1);padding:0 var(--sp-2);border-radius:var(--r-pill);font-size:.78rem;font-weight:var(--w-semibold);max-width:100%;white-space:normal;line-height:1.3}
 .nl-res svg{width:var(--ic-sm);height:var(--ic-sm);flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .nl-res.beat{color:var(--gain);background:var(--gain-bg)}
 .nl-res.miss{color:var(--loss);background:var(--loss-bg)}

@@ -38,6 +38,19 @@
 /* ideas: a one-at-a-time disclosure list; the panel opens by growing its grid row, closed panels are out of the tab order (visibility) */
 .risk-ideas{display:grid;gap:var(--sp-3)}
 .risk-ideas-h{margin:0;font-size:1.05rem;font-weight:var(--w-semibold)}
+/* the whole section folds: the heading is the toggle; a closed section is out of the tab order (visibility) */
+.risk-ideas-toggle{width:100%;min-height:var(--field-h);padding:var(--sp-2) var(--tile-pad);display:flex;align-items:center;gap:var(--sp-3);border:0;border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.risk-ideas-toggle:focus{outline:none}
+.risk-ideas-toggle:focus-visible{outline:2px solid color-mix(in oklab,var(--ink) 75%,transparent);outline-offset:calc(var(--sp-1) * -1)}
+.risk-ideas-name{flex:1 1 auto;min-width:0}
+.risk-ideas-count{flex:none;padding:0 var(--sp-2);border-radius:var(--r-pill);font-size:.78rem;font-weight:var(--w-semibold);letter-spacing:.04em;white-space:nowrap;color:var(--muted);box-shadow:inset 0 0 0 var(--bw) var(--hair)}
+.risk-ideas-arrow{width:var(--ic-md);height:var(--ic-md);flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.risk-ideas.is-shown .risk-ideas-arrow{transform:rotate(180deg)}
+.risk-ideas-sec{display:grid;grid-template-rows:0fr;visibility:hidden}
+.risk-ideas.is-shown .risk-ideas-sec{grid-template-rows:1fr;visibility:visible}
+.risk-ideas-sec-inner{min-height:0;overflow:hidden}
+.risk-ideas:not(.is-shown){gap:0}
+@media (hover:hover){.risk-ideas-toggle:hover{background:color-mix(in oklab,var(--accent) 10%,var(--card))}}
 .risk-idea-list{margin:0;padding:0;list-style:none;display:grid;gap:var(--sp-2)}
 .risk-idea{min-width:0;border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow)}
 .risk-idea-title{margin:0;font:inherit}
@@ -63,9 +76,35 @@
 @media (hover:hover){.risk-idea-btn:hover{background:color-mix(in oklab,var(--accent) 10%,transparent)}}
 @media (prefers-reduced-motion:no-preference){
   .risk-marker{transition:left var(--dur-3) var(--ease)}
-  .risk-idea-arrow{transition:transform var(--dur-2) var(--ease)}
+  .risk-idea-arrow,.risk-ideas-arrow{transition:transform var(--dur-2) var(--ease)}
+  .risk-ideas-sec{transition:grid-template-rows var(--dur-2) var(--ease),visibility 0s linear var(--dur-2)}
+  .risk-ideas.is-shown .risk-ideas-sec{transition:grid-template-rows var(--dur-2) var(--ease),visibility 0s}
   .risk-idea-panel{transition:grid-template-rows var(--dur-2) var(--ease),visibility 0s linear var(--dur-2)}
   .risk-idea.is-open .risk-idea-panel{transition:grid-template-rows var(--dur-2) var(--ease),visibility 0s}
 }
 .risk-notes{display:grid;gap:var(--sp-1)}
 .risk-notes:empty{display:none}
+
+/* daily AI check: a nested glass block (concentric radius), the notice before the button, a labelled note with a counter, the answer as text.
+   The only motion is the "Thinking" spinner (dash-spin), which stands still under prefers-reduced-motion. */
+.risk-ai{min-width:0;padding:var(--tile-pad);border-radius:var(--r-in);background:var(--card);box-shadow:var(--card-shadow);display:grid;gap:var(--sp-3)}
+.risk-ai>*{margin:0;min-width:0}
+.risk-ai-h{font-size:1.05rem;font-weight:var(--w-semibold)}
+.risk-ai-h:focus{outline:none}
+.risk-ai-notice{color:var(--muted);font-size:.86rem}
+.risk-ai-form{display:grid;gap:var(--sp-3);min-width:0}
+.risk-ai-field{display:grid;gap:var(--sp-2);min-width:0}
+.risk-ai-field label{padding-left:var(--sp-3);color:color-mix(in oklab,var(--ink) 84%,transparent);font-size:.86rem;font-weight:var(--w-semibold)}
+.risk-ai-field textarea{width:100%;min-width:0;min-height:4.5rem;padding:var(--sp-3) var(--sp-4);border:0;border-radius:var(--r-md);font:inherit;font-size:16px;color:var(--ink);resize:vertical;
+  background:color-mix(in oklab,var(--room) 42%,transparent);
+  box-shadow:inset 0 var(--bw) 0 color-mix(in oklab,var(--edge) 60%,transparent),inset 0 0 0 var(--bw) var(--hair)}
+.risk-ai-field textarea::placeholder{color:var(--muted)}
+.risk-ai-field textarea:focus-visible{outline:2px solid color-mix(in oklab,var(--ink) 75%,transparent);outline-offset:2px}
+.risk-ai-count{margin:0;padding-right:var(--sp-3);justify-self:end;color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums}
+.risk-ai-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);min-width:0}
+.risk-ai-actions .pill{display:inline-flex;align-items:center;gap:var(--sp-2);max-width:100%}
+.risk-ai-actions .dash-note-sm{flex:1 1 14rem;min-width:0}
+.risk-ai-answer{display:grid;gap:var(--sp-2);overflow-wrap:anywhere}
+.risk-ai-answer p{margin:0}
+.risk-ai-disc{font-size:.82rem;font-weight:var(--w-semibold)}
+.risk-ai-used{font-weight:var(--w-semibold)}

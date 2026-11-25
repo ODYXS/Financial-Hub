@@ -103,7 +103,7 @@ export type SearchResult = { symbol: string; name: string; exchange: string; typ
 
 export type SearchResponse = { results: SearchResult[]; asOf: string };
 
-// /api/profiles: the headquarters country of each US symbol, as a two-letter code.
-export type ProfilesResponse = { status: 'ok' | 'unconfigured'; countries: Record<string, string>; errors: { symbol: string; reason: string }[]; asOf: string };
+// /api/profiles: for each US symbol the headquarters country (two letters) and the currency of the company's filings (three letters, e.g. USD, CNY).
+export type ProfilesResponse = { status: 'ok' | 'unconfigured'; countries: Record<string, string>; currencies: Record<string, string>; errors: { symbol: string; reason: string }[]; asOf: string };
 
 export type NamesResponse = { names: Record<string, string>; sectors: Record<string, string>; errors: { symbol: string; reason: string }[]; asOf: string };

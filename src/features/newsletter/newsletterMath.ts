@@ -178,24 +178,29 @@ export const hourLabel = (hour: string | undefined): string => (hour && HOUR_COD
 
 export const quarterLabel = (e: Pick<EarningsEvent, 'quarter' | 'year'>): string | null => (e.quarter && e.year ? `Q${e.quarter} ${e.year}` : null);
 
-// Finnhub does not state the unit of revenueEstimate / revenueActual. UNVERIFIED: 1 = the raw number is in the company's reporting currency
-// (shown with a dollar sign, as the list is US listings). If live numbers show thousands or millions, change this one constant.
+// Finnhub does not state the unit of revenueEstimate / revenueActual. Checked on live data (Deere revenue estimate 10,677,445,374 = 10.7 billion):
+// plain currency units, in the company's reporting currency. If that ever changes, change this one constant.
 export const REVENUE_SCALE = 1;
 
 const MONEY = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-// "$1.93"; a loss is "-$0.35" (a value that rounds to zero is just "$0.00")
-export const formatEps = (n: number): string => {
+// What goes before an amount, from the company's filing currency (/api/profiles): "$" for USD, the code and a thin space for any other
+// three-letter code ("CNY "), nothing while the currency is unknown, missing or odd. USD is never assumed. The code is shown as the
+// server sent it (already three upper-case letters): no symbol table, so no wrong guess such as "$" for CAD or "¥" for CNY and JPY.
+export const currencyPrefix = (currency?: string): string => (currency === 'USD' ? '$' : currency && /^[A-Z]{3}$/.test(currency) ? currency + '\u2009' : '');
+
+// "$1.93" or "CNY 1.93"; a loss is "-$0.35" or "-CNY 0.35" (a value that rounds to zero is just "$0.00"). Always two decimals, whatever the currency.
+export const formatEps = (n: number, currency?: string): string => {
   const abs = MONEY.format(Math.abs(n));
-  return n < 0 && abs !== '0.00' ? '-$' + abs : '$' + abs;
+  return (n < 0 && abs !== '0.00' ? '-' : '') + currencyPrefix(currency) + abs;
 };
 
-// compact money: "$12.4B", "$124.5B", "$2B", "$41.2M", "$950K", "$800"
-export const formatRevenue = (n: number): string => {
+// compact money: "$12.4B", "CNY 2.5B", "$41.2M", "$950K", "$800"; without a currency just "2.5B"
+export const formatRevenue = (n: number, currency?: string): string => {
   const v = Math.abs(n * REVENUE_SCALE);
   const [div, unit] = v >= 1e9 ? [1e9, 'B'] : v >= 1e6 ? [1e6, 'M'] : v >= 1e3 ? [1e3, 'K'] : [1, ''];
   const text = String(Number((v / div).toFixed(unit === '' ? 0 : 1))); // one decimal, a trailing .0 dropped
-  return (n < 0 && Number(text) !== 0 ? '-' : '') + '$' + text + unit;
+  return (n < 0 && Number(text) !== 0 ? '-' : '') + currencyPrefix(currency) + text + unit;
 };
 
 export type Verdict = { kind: 'beat' | 'miss' | 'inline'; label: string };
@@ -208,9 +213,10 @@ export const verdict = (actual: number, estimate: number, tol: number, fmt: (n: 
   return gap > 0 ? { kind: 'beat', label: 'Beat by ' + fmt(gap) } : { kind: 'miss', label: 'Missed by ' + fmt(-gap) };
 };
 
-export const epsVerdict = (actual: number, estimate: number): Verdict => verdict(actual, estimate, 0.01, formatEps);
+// estimate and actual are in the same (filing) currency, so the gap needs no conversion
+export const epsVerdict = (actual: number, estimate: number, currency?: string): Verdict => verdict(actual, estimate, 0.01, (n) => formatEps(n, currency));
 // revenue has no cent rule: within half a percent of the estimate counts as in line (a choice of this app, see README)
-export const revenueVerdict = (actual: number, estimate: number): Verdict => verdict(actual, estimate, Math.abs(estimate) * 0.005, formatRevenue);
+export const revenueVerdict = (actual: number, estimate: number, currency?: string): Verdict => verdict(actual, estimate, Math.abs(estimate) * 0.005, (n) => formatRevenue(n, currency));
 
 // The calendar covers US-listed companies: keep US tickers only (sorted, unique) and say whether any euro-area ticker was left out.
 export const earningsTickers = (tickers: string[]): { us: string[]; hasEu: boolean } => {

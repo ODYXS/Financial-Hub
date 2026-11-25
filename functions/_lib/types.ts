@@ -80,10 +80,16 @@ export type Env = {
   GROQ_API_KEY?: string;
   GEMINI_MODEL?: string;
   GROQ_MODEL?: string;
+  // the daily AI risk check: the same public Supabase URL and anon key the browser uses, read at runtime (never a service key)
+  SUPABASE_URL?: string;
+  SUPABASE_ANON_KEY?: string;
   MARKET_CACHE?: KVNamespace;
 };
 
 // getQuotes returns only the symbols it answered; it throws when the whole call failed.
+// What /stock/profile2 tells us: the headquarters country (ISO 3166 two letters) and the currency of the company's filings (three letters); null = unknown.
+export type CompanyProfile = { country: string | null; currency: string | null };
+
 export type MarketDataProvider = {
   id: string;
   supports: (region: Region) => boolean;
@@ -91,7 +97,7 @@ export type MarketDataProvider = {
   getBasicFinancials?: (symbol: string) => Promise<BasicFinancials>;
   getCompanyNews?: (symbol: string, from: string, to: string) => Promise<NewsItem[]>;
   getEarnings?: (from: string, to: string, symbols?: string[]) => Promise<EarningsEvent[]>;
-  getCountry?: (symbol: string) => Promise<string | null>; // ISO 3166 two-letter code of the headquarters, null when unknown
+  getProfile?: (symbol: string) => Promise<CompanyProfile>;
 };
 
 export type FxProvider = {

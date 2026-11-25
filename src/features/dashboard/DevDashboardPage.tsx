@@ -23,9 +23,9 @@ const SEED_WATCH: WatchlistItem[] = [
 ];
 
 // Risk check scenarios: quantities sized for the usual prices of these tickers (the weights follow the live quotes, so they are approximate)
-const lot = (n: number, ticker: string, quantity: number, buy_price: number): Position => {
+const lot = (n: number, ticker: string, quantity: number, buy_price: number, buy_date = '2024-03-04'): Position => {
   const eu = ticker.includes('.');
-  return { id: `${FAKE}-s${n}-${ticker}`, ticker, region: eu ? 'EU' : 'US', currency: eu ? 'EUR' : 'USD', quantity, buy_price, buy_date: '2024-03-04', created_at: STAMP };
+  return { id: `${FAKE}-s${n}-${ticker}-${buy_date}-${buy_price}`, ticker, region: eu ? 'EU' : 'US', currency: eu ? 'EUR' : 'USD', quantity, buy_price, buy_date, created_at: STAMP };
 };
 // each scenario is a function: a call at module level would stay in the production bundle even with the page tree-shaken
 const SCENARIOS: Record<string, () => Position[]> = {
@@ -35,6 +35,11 @@ const SCENARIOS: Record<string, () => Position[]> = {
   oneRegion: () => [lot(3, 'VT', 20, 100), lot(3, 'VOO', 10, 480), lot(3, 'MSFT', 12, 380), lot(3, 'AAPL', 25, 150), lot(3, 'QQQ', 8, 420)],
   highVol: () => [lot(4, 'NVDA', 30, 90), lot(4, 'TSLA', 25, 200), lot(4, 'AMD', 40, 120), lot(4, 'QQQ', 10, 420)],
   single: () => [lot(5, 'AAPL', 10, 150)],
+  // grouping: three lots (a gain, a loss, a small one), two lots, and singles
+  lots: () => [
+    lot(6, 'AAPL', 12, 150, '2023-03-12'), lot(6, 'TSLA', 6, 210), lot(6, 'AAPL', 5, 260, '2024-09-02'), lot(6, 'MSFT', 4, 300, '2024-01-15'),
+    lot(6, 'AAPL', 2.5, 190.4, '2025-02-20'), lot(6, 'MC.PA', 3, 820, '2024-06-10'), lot(6, 'MSFT', 3, 520, '2025-05-05'), lot(6, 'NVDA', 20, 60, '2024-02-01'),
+  ],
   empty: () => [],
 };
 const SCENARIO_OPTIONS = [
@@ -44,6 +49,7 @@ const SCENARIO_OPTIONS = [
   { value: 'oneRegion', label: 'One region' },
   { value: 'highVol', label: 'High volatility' },
   { value: 'single', label: 'Single position' },
+  { value: 'lots', label: 'Several lots' },
   { value: 'empty', label: 'Empty' },
 ];
 

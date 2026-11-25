@@ -93,14 +93,18 @@ const makeEvents = (): EarningsEvent[] => [
   { symbol: 'SMLC', date: day(1), epsEstimate: null, quarter: 3, year: 2026, revenueEstimate: 41_200_000 },
   { symbol: 'NOEST', date: day(3), epsEstimate: null },
   { symbol: 'WMT', date: day(3), epsEstimate: 0.6, hour: 'bmo', quarter: 3, year: 2026, revenueEstimate: 170_000_000_000 },
+  // a Chinese company reporting in yuan (Kanzhun-like): the amounts carry CNY, not a dollar sign
+  { symbol: 'KZ', date: day(0), epsEstimate: 2.4, hour: 'bmo', quarter: 3, year: 2026, epsActual: 2.1, revenueEstimate: 2_529_260_099, revenueActual: 2_380_000_000 },
   { symbol: 'LOSS', date: day(8), epsEstimate: -0.14, hour: 'amc', quarter: 3, year: 2026, epsActual: -0.05 },
 ];
 
 // ZZZZ has no name on purpose: the row shows the ticker alone
-const NAMES = { NVDA: 'NVIDIA Corporation', AAPL: 'Apple Inc.', MSFT: 'Microsoft Corporation', KO: 'The Coca-Cola Company', TSLA: 'Tesla, Inc.', SMLC: 'Small Cap Holdings Incorporated of the Northern Territories', WMT: 'Walmart Inc.' };
-const SECTORS = { NVDA: 'Technology', AAPL: 'Technology', MSFT: 'Technology', KO: 'Consumer Defensive', TSLA: 'Consumer Cyclical', WMT: 'Consumer Defensive' };
+const NAMES = { KZ: 'Kanzhun Limited', NVDA: 'NVIDIA Corporation', AAPL: 'Apple Inc.', MSFT: 'Microsoft Corporation', KO: 'The Coca-Cola Company', TSLA: 'Tesla, Inc.', SMLC: 'Small Cap Holdings Incorporated of the Northern Territories', WMT: 'Walmart Inc.' };
+const SECTORS = { KZ: 'Communication Services', NVDA: 'Technology', AAPL: 'Technology', MSFT: 'Technology', KO: 'Consumer Defensive', TSLA: 'Consumer Cyclical', WMT: 'Consumer Defensive' };
 // SMLC has no sector and LOSS (no name) is in the UAE: a long country name; WMT has none on purpose
-const COUNTRIES = { NVDA: 'US', AAPL: 'US', MSFT: 'US', KO: 'US', TSLA: 'US', SMLC: 'GB', LOSS: 'AE' };
+const COUNTRIES = { NVDA: 'US', AAPL: 'US', MSFT: 'US', KO: 'US', TSLA: 'US', SMLC: 'GB', LOSS: 'AE', KZ: 'CN' };
+// the filing currency per ticker; ZZZZ, LOSS, SMLC and the others have none known on purpose: bare numbers, no symbol
+const CURRENCIES = { NVDA: 'USD', AAPL: 'USD', KO: 'USD', TSLA: 'USD', KZ: 'CNY' };
 
 export const DevNewsletterPage = () => {
   const [DIGEST] = useState(makeDigest);
@@ -150,7 +154,7 @@ export const DevNewsletterPage = () => {
             grok={<GrokSection briefs={grokOn === 'none' ? [] : briefs} owner={owner === 'on'} onPublish={publish} onDelete={remove} />} />
         }
         earnings={
-          <EarningsView status={status} data={earnings} scope={scope} onScope={setScope} canFilterMine signedIn win={win} onWin={setWin} mine={new Set(['AAPL', 'NVDA'])} hasEu onRetry={() => setState('ready')} names={NAMES} sectors={SECTORS} countries={COUNTRIES} />
+          <EarningsView status={status} data={earnings} scope={scope} onScope={setScope} canFilterMine signedIn win={win} onWin={setWin} mine={new Set(['AAPL', 'NVDA'])} hasEu onRetry={() => setState('ready')} names={NAMES} sectors={SECTORS} countries={COUNTRIES} currencies={CURRENCIES} />
         }
       />
     </>

@@ -1,37 +1,10 @@
 // POST /api/ask { question, context? } -> { answer, provider, disclaimer }. Same-origin only, strict per-IP limit, nothing cached or stored.
 // Every error carries a fixed message: never a key, an upstream body or an upstream URL.
 import { aiProvidersFor, buildUserMessage, DISCLAIMER, MAX_BODY_BYTES, parseAskBody, runAiChain, SYSTEM } from '../_lib/ask';
-import { errorJson, json } from '../_lib/http';
+import { errorJson, json, readCapped } from '../_lib/http';
 import { getMarketSnapshot } from '../_lib/marketSnapshot';
 import { askRateLimited } from '../_lib/ratelimit';
 import type { Env } from '../_lib/types';
-
-// Reads at most max bytes and gives up (null) beyond, so an oversized body is never buffered or parsed.
-const readCapped = async (request: Request, max: number): Promise<string | null> => {
-  const declared = Number(request.headers.get('Content-Length'));
-  if (declared > max) return null;
-  const reader = request.body?.getReader();
-  if (!reader) return '';
-  const chunks: Uint8Array[] = [];
-  let bytes = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    bytes += value.byteLength;
-    if (bytes > max) {
-      await reader.cancel().catch(() => {});
-      return null;
-    }
-    chunks.push(value);
-  }
-  const all = new Uint8Array(bytes);
-  let at = 0;
-  for (const c of chunks) {
-    all.set(c, at);
-    at += c.byteLength;
-  }
-  return new TextDecoder().decode(all);
-};
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   // Best-effort anti-abuse: browsers always send Origin on a POST, so a foreign page cannot use this endpoint from a visitor's browser.

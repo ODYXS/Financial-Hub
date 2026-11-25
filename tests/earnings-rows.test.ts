@@ -2,7 +2,7 @@
 // answer is read (malformed values and unasked symbols dropped), and the batching rules of the shared names store (chunks of 25, known skipped).
 import { describe, expect, it } from 'vitest';
 import type { EarningsEvent } from '../src/lib/apiTypes';
-import { countriesToAsk, missingSymbols, readAnswer, readCountries } from '../src/features/dashboard/data/useNames';
+import { countriesToAsk, missingSymbols, readAnswer, readCountries, readCurrencies } from '../src/features/dashboard/data/useNames';
 import { chunk } from '../src/features/dashboard/data/useLiveQuotes';
 import { PAGE_SIZE, countryName, filterEstimate, rowSymbols, visibleEvents } from '../src/features/newsletter/earningsRows';
 import { groupByDate } from '../src/features/newsletter/newsletterMath';
@@ -104,6 +104,17 @@ describe('readCountries', () => {
     const res = { status: 'ok' as const, countries: { AAPL: 'us', MSFT: 'USA', KO: '', NVDA: 'US', TSLA: 7 as unknown as string, X: 'U1' }, errors: [], asOf: '' };
     expect(readCountries(res, ['AAPL', 'MSFT', 'KO', 'TSLA', 'X'])).toEqual({ AAPL: 'US' }); // NVDA was not asked
     for (const bad of [null, undefined, {}, { countries: null } as never]) expect(readCountries(bad, ['AAPL'])).toEqual({});
+  });
+});
+
+describe('readCurrencies', () => {
+  it('keeps three-letter codes of the asked symbols, upper-cased, and drops everything else', () => {
+    const res = { status: 'ok' as const, countries: {}, currencies: { AAPL: 'usd', KZ: 'CNY', MSFT: 'US', KO: '', NVDA: 'USD', TSLA: 7 as unknown as string, X: 'U5D', Y: 'USDT' }, errors: [], asOf: '' };
+    expect(readCurrencies(res, ['AAPL', 'KZ', 'MSFT', 'KO', 'TSLA', 'X', 'Y'])).toEqual({ AAPL: 'USD', KZ: 'CNY' }); // NVDA was not asked
+    for (const bad of [null, undefined, {}, { currencies: null } as never]) expect(readCurrencies(bad, ['AAPL'])).toEqual({});
+  });
+  it('an older answer without currencies leaves every row without a symbol', () => {
+    expect(readCurrencies({ status: 'ok', countries: { AAPL: 'US' }, errors: [], asOf: '' } as never, ['AAPL'])).toEqual({});
   });
 });
 

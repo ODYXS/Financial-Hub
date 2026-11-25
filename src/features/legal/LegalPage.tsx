@@ -81,10 +81,15 @@ export const LegalPage = () => {
           </p>
           <p>
             Ask AI answers are written by an AI model (Google Gemini, or Groq as a fallback). They are general information, not advice, and they can be
-            wrong or out of date. Your question, and up to eight headlines from the digest, are sent to that provider to produce the answer. This site
+            wrong or out of date. Your question, and up to eight headlines from the digest, are sent to that provider to produce the answer. Ask AI
             stores no questions and no answers. Do not enter personal or sensitive information, such as your name, account numbers or details of your
             own finances. The free tiers of these services may allow the provider to use submitted content, for example to improve their models:
             check the terms of Google and Groq before you ask.
+          </p>
+          <p>
+            The daily AI check in the dashboard’s Risk check works the same way, once per account per day, and only when you press its button. It sends
+            your risk figures (the score, the six factors, and up to eight tickers with their weight in percent, never amounts, quantities, prices, dates
+            or account details) and the optional note you typed. Its answer is general information, not advice, and is stored in your account for that day.
           </p>
         </section>
 
@@ -105,7 +110,8 @@ export const LegalPage = () => {
             <li>your email address, as provided by your Google account;</li>
             <li>your display currency preference;</li>
             <li>your portfolio positions (ticker, quantity, buy price and date);</li>
-            <li>your watchlist.</li>
+            <li>your watchlist;</li>
+            <li>if you use the daily AI check, its answer for that day, with the date, the time and which AI wrote it.</li>
           </ul>
           <p>
             Your browser also keeps a few small items in its local storage. Section 6 lists them and says which ones need your consent.
@@ -113,7 +119,11 @@ export const LegalPage = () => {
           <p>
             The code does not sell or share this data, and has no analytics, advertising or tracking scripts. Two things to know: the page loads the Geist
             font from Google Fonts, so Google sees a normal font request from your browser, and our servers use your IP address briefly in memory to limit
-            how often the data endpoints and Ask AI are called. When prices load, only ticker symbols and currency codes are passed on to the data sources above, not your name or email.
+            how often the data endpoints, Ask AI and the daily AI check are called (for the daily check, your account id too). When prices load, only ticker symbols and currency codes are passed on to the data sources above, not your name or email.
+          </p>
+          <p>
+            Only you can read a stored AI check answer: row level security limits it to your own account, and nobody can edit it. Answers older than
+            30 days may be purged, and deleting your account deletes them all.
           </p>
           <p>To have your account and saved data deleted, email {mail ?? 'the address in section 7'} and say which sign-in email to remove.</p>
         </section>

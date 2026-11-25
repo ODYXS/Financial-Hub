@@ -28,6 +28,13 @@ export const parseFinnhubCountry = (body: unknown): string | null => {
   return /^[A-Z]{2}$/.test(code) ? code : null;
 };
 
+// `currency` is documented as "Currency used in company filings", format not guaranteed. Exactly three ASCII letters (upper-cased) or ignored.
+export const parseFinnhubCurrency = (body: unknown): string | null => {
+  const currency = (body as { currency?: unknown } | null)?.currency;
+  const code = typeof currency === 'string' ? currency.trim().toUpperCase() : '';
+  return /^[A-Z]{3}$/.test(code) ? code : null;
+};
+
 const HOURS: readonly string[] = ['bmo', 'amc', 'dmh'];
 const intIn = (v: unknown, min: number, max: number): number | undefined => {
   const n = num(v);
@@ -72,7 +79,10 @@ export const finnhubProvider = (env: Env): MarketDataProvider => {
         return [{ headline: n.headline, url: n.url, source: typeof n.source === 'string' ? n.source : 'finnhub', datetime: isoFromUnix(ts), summary: typeof n.summary === 'string' && n.summary ? n.summary : undefined }];
       });
     },
-    getCountry: async (symbol) => parseFinnhubCountry(await get('/stock/profile2', { symbol: toFinnhub(symbol) })),
+    getProfile: async (symbol) => {
+      const body = await get('/stock/profile2', { symbol: toFinnhub(symbol) });
+      return { country: parseFinnhubCountry(body), currency: parseFinnhubCurrency(body) };
+    },
     getEarnings: async (from, to, symbols): Promise<EarningsEvent[]> => {
       const calls = symbols?.length ? symbols.map((s) => ({ from, to, symbol: toFinnhub(s) })) : [{ from, to }];
       const pages = await Promise.all(calls.map((p) => get('/calendar/earnings', p)));

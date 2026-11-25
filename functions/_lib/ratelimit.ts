@@ -3,6 +3,7 @@
 // Data endpoints: 60 requests a minute. Search and names (typing fires many): 40 a minute on their own counter, so they cannot eat the data budget.
 // Profiles (up to 25 Finnhub calls each, on a free plan of about 60 a minute): 10 a minute on their own counter.
 // Ask AI (it spends model quota): 5 a minute and 30 an hour, counted separately.
+// Daily AI risk check (model quota too): 5 a minute and 20 an hour per IP, plus 6 an hour per signed-in user, each on its own counter.
 import { errorJson } from './http';
 
 type Window = { limit: number; ms: number; hits: Map<string, { count: number; resetAt: number }> };
@@ -13,8 +14,11 @@ const SEARCH = windowOf(40, 60_000);
 const PROFILES = windowOf(10, 60_000);
 const ASK_MINUTE = windowOf(5, 60_000);
 const ASK_HOUR = windowOf(30, 3_600_000);
+const RISK_MINUTE = windowOf(5, 60_000);
+const RISK_HOUR = windowOf(20, 3_600_000);
+const RISK_USER = windowOf(6, 3_600_000);
 
-export const clearRateLimit = () => [DATA, SEARCH, PROFILES, ASK_MINUTE, ASK_HOUR].forEach((w) => w.hits.clear());
+export const clearRateLimit = () => [DATA, SEARCH, PROFILES, ASK_MINUTE, ASK_HOUR, RISK_MINUTE, RISK_HOUR, RISK_USER].forEach((w) => w.hits.clear());
 
 const clientIp = (request: Request) => request.headers.get('CF-Connecting-IP') ?? 'unknown';
 
@@ -32,8 +36,8 @@ const count = (w: Window, ip: string, now: number) => {
 };
 
 // Only allowed requests are counted, so a refused burst does not push the reset further away.
-const limited = (request: Request, windows: Window[], now: number): Response | null => {
-  const ip = clientIp(request);
+const limited = (request: Request, windows: Window[], now: number): Response | null => limitedKey(clientIp(request), windows, now);
+const limitedKey = (ip: string, windows: Window[], now: number): Response | null => {
   const wait = Math.max(...windows.map((w) => waitFor(w, ip, now)));
   if (wait > 0) return errorJson(429, 'too many requests', { 'Retry-After': String(wait) });
   windows.forEach((w) => count(w, ip, now));
@@ -44,4 +48,7 @@ const limited = (request: Request, windows: Window[], now: number): Response | n
 export const rateLimited = (request: Request, now = Date.now()): Response | null => limited(request, [DATA], now);
 export const askRateLimited = (request: Request, now = Date.now()): Response | null => limited(request, [ASK_MINUTE, ASK_HOUR], now);
 export const searchRateLimited = (request: Request, now = Date.now()): Response | null => limited(request, [SEARCH], now);
+export const riskAdviceRateLimited = (request: Request, now = Date.now()): Response | null => limited(request, [RISK_MINUTE, RISK_HOUR], now);
+// keyed by the user id Supabase returned, never by anything the request claims
+export const riskUserRateLimited = (userId: string, now = Date.now()): Response | null => limitedKey(userId, [RISK_USER], now);
 export const profilesRateLimited = (request: Request, now = Date.now()): Response | null => limited(request, [PROFILES], now);

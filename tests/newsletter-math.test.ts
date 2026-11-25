@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DigestCard, DigestSource } from '../src/lib/apiTypes';
 import {
-  absoluteTime, categoryChips, CATEGORIES, cleanCards, cleanEvents, cleanSources, earningsTickers, filterCards, epsVerdict, formatDay, formatEps, formatRevenue, groupByDate, headlineMix, hourLabel, quarterLabel, revenueVerdict, newestFirst, relativeTime, sourceCounts,
+  absoluteTime, categoryChips, CATEGORIES, cleanCards, cleanEvents, cleanSources, currencyPrefix, earningsTickers, filterCards, epsVerdict, formatDay, formatEps, formatRevenue, groupByDate, headlineMix, hourLabel, quarterLabel, revenueVerdict, newestFirst, relativeTime, sourceCounts,
   sourceStatusText, visibleSources, windowRange,
 } from '../src/features/newsletter/newsletterMath';
 
@@ -126,47 +126,90 @@ describe('hourLabel / quarterLabel', () => {
   });
 });
 
+const TS = String.fromCharCode(0x2009); // the thin space between a currency code and the number
+
+describe('currencyPrefix', () => {
+  it('is $ for USD, the code and a thin space for any other three-letter code, and nothing when unknown or odd', () => {
+    expect(currencyPrefix('USD')).toBe('$');
+    expect(currencyPrefix('CNY')).toBe('CNY' + TS);
+    expect(currencyPrefix('ZZZ')).toBe('ZZZ' + TS); // a code the platform may not know is still shown, never dropped or turned into a dollar
+    for (const odd of [undefined, '', 'usd', 'US', 'USDT', 'U$D', ' USD']) expect(currencyPrefix(odd)).toBe('');
+  });
+});
+
 describe('formatEps / formatRevenue', () => {
   it('shows dollars with two decimals and a minus sign for a loss', () => {
-    expect(formatEps(1.93)).toBe('$1.93');
-    expect(formatEps(1.5)).toBe('$1.50');
-    expect(formatEps(-0.35)).toBe('-$0.35');
-    expect(formatEps(-0.001)).toBe('$0.00');
-    expect(formatEps(0)).toBe('$0.00');
-    expect(formatEps(1234.5)).toBe('$1,234.50');
+    expect(formatEps(1.93, 'USD')).toBe('$1.93');
+    expect(formatEps(1.5, 'USD')).toBe('$1.50');
+    expect(formatEps(-0.35, 'USD')).toBe('-$0.35');
+    expect(formatEps(-0.001, 'USD')).toBe('$0.00');
+    expect(formatEps(0, 'USD')).toBe('$0.00');
+    expect(formatEps(1234.5, 'USD')).toBe('$1,234.50');
+  });
+  it('shows another currency as its code, after the minus sign of a loss', () => {
+    expect(formatEps(1.93, 'CNY')).toBe('CNY' + TS + '1.93');
+    expect(formatEps(-0.35, 'CNY')).toBe('-CNY' + TS + '0.35');
+    expect(formatEps(-0.001, 'EUR')).toBe('EUR' + TS + '0.00');
+    expect(formatEps(150.2, 'JPY')).toBe('JPY' + TS + '150.20'); // always two decimals
+    expect(formatEps(1234.5, 'GBP')).toBe('GBP' + TS + '1,234.50');
+    expect(formatEps(1.5, 'ZZZ')).toBe('ZZZ' + TS + '1.50'); // unknown to Intl: the code, no error
+  });
+  it('shows a bare number, never a dollar sign, while the currency is unknown', () => {
+    expect(formatEps(1.93)).toBe('1.93');
+    expect(formatEps(-0.35)).toBe('-0.35');
+    expect(formatEps(1.93, '')).toBe('1.93');
+    expect(formatEps(1.93, 'not a code')).toBe('1.93');
+    expect(formatRevenue(2_529_260_099)).toBe('2.5B');
+    expect(formatRevenue(-800)).toBe('-800');
   });
   it('shortens revenue to B, M and K', () => {
-    expect(formatRevenue(12_400_000_000)).toBe('$12.4B');
-    expect(formatRevenue(394_000_000_000)).toBe('$394B');
-    expect(formatRevenue(124_500_000_000)).toBe('$124.5B');
-    expect(formatRevenue(2_000_000_000)).toBe('$2B');
-    expect(formatRevenue(41_200_000)).toBe('$41.2M');
-    expect(formatRevenue(950_000)).toBe('$950K');
-    expect(formatRevenue(800)).toBe('$800');
-    expect(formatRevenue(0)).toBe('$0');
-    expect(formatRevenue(-2_500_000_000)).toBe('-$2.5B');
+    expect(formatRevenue(12_400_000_000, 'USD')).toBe('$12.4B');
+    expect(formatRevenue(394_000_000_000, 'USD')).toBe('$394B');
+    expect(formatRevenue(124_500_000_000, 'USD')).toBe('$124.5B');
+    expect(formatRevenue(2_000_000_000, 'USD')).toBe('$2B');
+    expect(formatRevenue(41_200_000, 'USD')).toBe('$41.2M');
+    expect(formatRevenue(950_000, 'USD')).toBe('$950K');
+    expect(formatRevenue(800, 'USD')).toBe('$800');
+    expect(formatRevenue(0, 'USD')).toBe('$0');
+    expect(formatRevenue(-2_500_000_000, 'USD')).toBe('-$2.5B');
+  });
+  it('keeps B, M and K for every currency (the live Kanzhun, Didi and Deere sizes)', () => {
+    expect(formatRevenue(2_529_260_099, 'CNY')).toBe('CNY' + TS + '2.5B');
+    expect(formatRevenue(66_724_743_120, 'CNY')).toBe('CNY' + TS + '66.7B');
+    expect(formatRevenue(10_677_445_374, 'USD')).toBe('$10.7B');
+    expect(formatRevenue(1_200_000_000, 'EUR')).toBe('EUR' + TS + '1.2B');
+    expect(formatRevenue(41_200_000, 'GBP')).toBe('GBP' + TS + '41.2M');
+    expect(formatRevenue(950_000, 'JPY')).toBe('JPY' + TS + '950K');
+    expect(formatRevenue(-2_500_000_000, 'CNY')).toBe('-CNY' + TS + '2.5B');
   });
 });
 
 describe('epsVerdict / revenueVerdict', () => {
   it('Beat or Missed by the gap, and In line within one cent either way', () => {
-    expect(epsVerdict(2.0, 1.93)).toEqual({ kind: 'beat', label: 'Beat by $0.07' });
-    expect(epsVerdict(1.86, 1.93)).toEqual({ kind: 'miss', label: 'Missed by $0.07' });
-    expect(epsVerdict(1.93, 1.93)).toEqual({ kind: 'inline', label: 'In line' });
+    expect(epsVerdict(2.0, 1.93, 'USD')).toEqual({ kind: 'beat', label: 'Beat by $0.07' });
+    expect(epsVerdict(1.86, 1.93, 'USD')).toEqual({ kind: 'miss', label: 'Missed by $0.07' });
+    expect(epsVerdict(1.93, 1.93, 'USD')).toEqual({ kind: 'inline', label: 'In line' });
     expect(epsVerdict(1.93, 1.92).kind).toBe('inline'); // exactly one cent: float noise must not tip it
     expect(epsVerdict(1.92, 1.93).kind).toBe('inline');
-    expect(epsVerdict(1.94, 1.92)).toEqual({ kind: 'beat', label: 'Beat by $0.02' });
-    expect(epsVerdict(1.91, 1.93)).toEqual({ kind: 'miss', label: 'Missed by $0.02' });
+    expect(epsVerdict(1.94, 1.92, 'USD')).toEqual({ kind: 'beat', label: 'Beat by $0.02' });
+    expect(epsVerdict(1.91, 1.93, 'USD')).toEqual({ kind: 'miss', label: 'Missed by $0.02' });
   });
   it('treats a smaller loss as a beat and a bigger one as a miss', () => {
-    expect(epsVerdict(-0.05, -0.14)).toEqual({ kind: 'beat', label: 'Beat by $0.09' });
-    expect(epsVerdict(-0.2, -0.14)).toEqual({ kind: 'miss', label: 'Missed by $0.06' });
-    expect(epsVerdict(0.05, -0.2)).toEqual({ kind: 'beat', label: 'Beat by $0.25' });
+    expect(epsVerdict(-0.05, -0.14, 'USD')).toEqual({ kind: 'beat', label: 'Beat by $0.09' });
+    expect(epsVerdict(-0.2, -0.14, 'USD')).toEqual({ kind: 'miss', label: 'Missed by $0.06' });
+    expect(epsVerdict(0.05, -0.2, 'USD')).toEqual({ kind: 'beat', label: 'Beat by $0.25' });
   });
   it('compares revenue with a half percent band', () => {
-    expect(revenueVerdict(35_100_000_000, 32_000_000_000)).toEqual({ kind: 'beat', label: 'Beat by $3.1B' });
-    expect(revenueVerdict(30_000_000_000, 32_000_000_000)).toEqual({ kind: 'miss', label: 'Missed by $2B' });
+    expect(revenueVerdict(35_100_000_000, 32_000_000_000, 'USD')).toEqual({ kind: 'beat', label: 'Beat by $3.1B' });
+    expect(revenueVerdict(30_000_000_000, 32_000_000_000, 'USD')).toEqual({ kind: 'miss', label: 'Missed by $2B' });
     expect(revenueVerdict(11_920_000_000, 11_900_000_000).kind).toBe('inline');
+  });
+  it('writes the gap in the same currency as the amounts, and with no symbol when the currency is unknown', () => {
+    expect(epsVerdict(2.1, 2.4, 'CNY')).toEqual({ kind: 'miss', label: 'Missed by CNY' + TS + '0.30' });
+    expect(revenueVerdict(2_380_000_000, 2_529_260_099, 'CNY')).toEqual({ kind: 'miss', label: 'Missed by CNY' + TS + '149.3M' });
+    expect(epsVerdict(2.0, 1.93)).toEqual({ kind: 'beat', label: 'Beat by 0.07' });
+    expect(revenueVerdict(35_100_000_000, 32_000_000_000)).toEqual({ kind: 'beat', label: 'Beat by 3.1B' });
+    expect(epsVerdict(1.93, 1.93)).toEqual({ kind: 'inline', label: 'In line' });
   });
 });
 

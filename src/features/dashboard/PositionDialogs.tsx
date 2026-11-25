@@ -47,14 +47,15 @@ const FIX = 'Please fix the highlighted fields.';
 
 type PositionDialogProps = {
   position?: Position; // set = edit
+  prefill?: { ticker: string; region: Region }; // an add that starts on a ticker (the Add lot button of a group); the keyboard goes to the quantity
   opener: HTMLElement | null;
   onSubmit: (input: PositionInput) => Promise<MutationResult>;
   onClose: () => void;
 };
 
-export const PositionDialog = ({ position, opener, onSubmit, onClose }: PositionDialogProps) => {
-  const [ticker, setTicker] = useState(position?.ticker ?? '');
-  const [region, setRegion] = useState<Region>(position?.region ?? 'US');
+export const PositionDialog = ({ position, prefill, opener, onSubmit, onClose }: PositionDialogProps) => {
+  const [ticker, setTicker] = useState(position?.ticker ?? prefill?.ticker ?? '');
+  const [region, setRegion] = useState<Region>(position?.region ?? prefill?.region ?? 'US');
   const [picked, setPicked] = useState(false); // once the market is chosen by hand, typing the ticker stops changing it
   const [quantity, setQuantity] = useState(position ? String(position.quantity) : '');
   const [price, setPrice] = useState(position ? String(position.buy_price) : '');
@@ -177,7 +178,7 @@ export const PositionDialog = ({ position, opener, onSubmit, onClose }: Position
       ) : (
         <form className="dash-form" ref={form} noValidate onSubmit={(e) => void submit(e)}>
           <Field id="pos-ticker" label="Ticker" error={tickerError} hint={hint} hintBad={bad}>
-            <TickerCombobox {...aria('pos-ticker', tickerError, true)} data-autofocus value={ticker} readOnly={pending || checking} maxLength={SEARCH_MAX} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="AAPL, MC.PA or a company name" onChange={changeTicker} onPick={pickSuggestion} onOpenChange={setListOpen} onBlur={onBlur} />
+            <TickerCombobox {...aria('pos-ticker', tickerError, true)} data-autofocus={prefill ? undefined : true} value={ticker} readOnly={pending || checking} maxLength={SEARCH_MAX} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="AAPL, MC.PA or a company name" onChange={changeTicker} onPick={pickSuggestion} onOpenChange={setListOpen} onBlur={onBlur} />
           </Field>
           <div className="dash-field">
             <span className="dash-lab">Market</span>
@@ -186,7 +187,7 @@ export const PositionDialog = ({ position, opener, onSubmit, onClose }: Position
           </div>
           <div className="dash-form-row">
             <Field id="pos-qty" label="Quantity" error={errors.quantity}>
-              <input {...aria('pos-qty', errors.quantity)} type="text" inputMode="decimal" value={quantity} readOnly={pending || checking} autoComplete="off" onChange={(e) => setQuantity(e.target.value)} />
+              <input {...aria('pos-qty', errors.quantity)} data-autofocus={prefill ? true : undefined} type="text" inputMode="decimal" value={quantity} readOnly={pending || checking} autoComplete="off" onChange={(e) => setQuantity(e.target.value)} />
             </Field>
             <Field id="pos-price" label="Buy price" error={errors.buy_price}>
               <input {...aria('pos-price', errors.buy_price)} type="text" inputMode="decimal" value={price} readOnly={pending || checking} autoComplete="off" onChange={(e) => setPrice(e.target.value)} />

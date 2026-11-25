@@ -157,6 +157,28 @@ html.rh .dash-err{margin:0;color:var(--loss);font-size:.86rem;font-weight:var(--
 .dash-table tbody tr{border-top:var(--bw) solid var(--hair)}
 .dash-table .num{text-align:right}
 
+/* grouped lots: one parent line per ticker, the lots under it (indent, a thin left rule, a little muted) */
+.dash-head-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2)}
+.dash-lots-badge{margin-left:var(--sp-1)}
+.dash-avg{margin-right:var(--sp-1);color:var(--muted);font-size:.78rem;font-weight:var(--w-medium)}   /* before the number, so the figures stay flush right */
+.dash-chev svg{transition:transform var(--dur-1) var(--ease)}
+.dash-chev.open svg{transform:rotate(90deg)}
+.dash-lot-date{color:var(--muted)}
+.dash-lotrows :is(th,td){color:color-mix(in oklab,var(--ink) 84%,var(--muted))}
+.dash-lotrows th{padding-left:var(--sp-5);box-shadow:inset var(--bw-strong) 0 0 var(--hair)}
+.dash-lots{display:grid;grid-template-rows:1fr;margin-left:var(--sp-2);border-left:var(--bw-strong) solid var(--hair)}
+.dash-lots-in{min-height:0;overflow:hidden;margin:0;padding:var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-3);list-style:none;display:grid;gap:var(--sp-3)}
+.dash-lot-card{min-width:0;display:grid;gap:var(--sp-2);padding-top:var(--sp-3);border-top:var(--bw) solid var(--hair);color:color-mix(in oklab,var(--ink) 84%,var(--muted))}
+.dash-lot-card:first-child{padding-top:0;border-top:0}
+.dash-lot-card>*{min-width:0}
+@media (prefers-reduced-motion:no-preference){
+  .dash-lotrows :is(th,td){animation:dash-lot-in var(--dur-2) var(--ease) backwards}
+  .dash-lots{animation:dash-lots-in var(--dur-2) var(--ease) backwards}
+}
+@media (prefers-reduced-motion:reduce){.dash-chev svg{transition:none}}
+@keyframes dash-lot-in{from{opacity:0;transform:translateY(calc(var(--sp-2) * -1))}}
+@keyframes dash-lots-in{from{opacity:0;grid-template-rows:0fr}}
+
 /* forms (COMPONENTS.md "ready-to-use text input", error state on --loss) */
 .dash-form{display:flex;flex-direction:column;gap:var(--sp-4)}
 .dash-form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:var(--sp-4)}

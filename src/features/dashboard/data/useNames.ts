@@ -11,6 +11,7 @@ const CHUNK = 25; // the server's limit per call
 const known = new Map<string, string>();
 const sectorsKnown = new Map<string, string>();
 const countriesKnown = new Map<string, string>(); // two-letter codes from /api/profiles
+const currenciesKnown = new Map<string, string>(); // three-letter filing currencies from the same answer
 const countryAsked = new Set<string>(); // asked once per session, answered or not: no retry loop, no noise when it fails
 const settled = new Set<string>(); // answered once by the server (with a name or without): not asked again
 const asking = new Set<string>();
@@ -19,11 +20,11 @@ const NONE: ReadonlyMap<string, string> = new Map();
 const NONE_SET: ReadonlySet<string> = new Set();
 
 // `pending` = tickers whose answer is on its way, so a view can show a placeholder instead of nothing
-export type CompanyInfo = { names: Record<string, string>; sectors: Record<string, string>; countries: Record<string, string>; pending: ReadonlySet<string> };
-let snapshot: CompanyInfo = { names: {}, sectors: {}, countries: {}, pending: new Set() };
+export type CompanyInfo = { names: Record<string, string>; sectors: Record<string, string>; countries: Record<string, string>; currencies: Record<string, string>; pending: ReadonlySet<string> };
+let snapshot: CompanyInfo = { names: {}, sectors: {}, countries: {}, currencies: {}, pending: new Set() };
 
 const publish = () => {
-  snapshot = { names: Object.fromEntries(known), sectors: Object.fromEntries(sectorsKnown), countries: Object.fromEntries(countriesKnown), pending: new Set(asking) };
+  snapshot = { names: Object.fromEntries(known), sectors: Object.fromEntries(sectorsKnown), countries: Object.fromEntries(countriesKnown), currencies: Object.fromEntries(currenciesKnown), pending: new Set(asking) };
   listeners.forEach((l) => l());
 };
 
@@ -57,6 +58,16 @@ export const readCountries = (res: Partial<ProfilesResponse> | null | undefined,
   for (const s of asked) {
     const v = text(res?.countries, s)?.toUpperCase();
     if (v && /^[A-Z]{2}$/.test(v)) out[s] = v;
+  }
+  return out;
+};
+
+// The three-letter filing currencies of a /api/profiles answer, by upper-case ticker; symbols nobody asked about and any other value are dropped.
+export const readCurrencies = (res: Partial<ProfilesResponse> | null | undefined, asked: string[]): Record<string, string> => {
+  const out: Record<string, string> = {};
+  for (const s of asked) {
+    const v = text(res?.currencies, s)?.toUpperCase();
+    if (v && /^[A-Z]{3}$/.test(v)) out[s] = v;
   }
   return out;
 };
@@ -95,13 +106,14 @@ const ask = (symbols: string[]) => {
 export const countriesToAsk = (wanted: string[], namesDone: ReadonlySet<string>, namesInFlight: ReadonlySet<string>, have: ReadonlyMap<string, string>, asked: ReadonlySet<string>): string[] =>
   missingSymbols(normaliseSymbols(wanted).filter((s) => namesDone.has(s) && !namesInFlight.has(s)), have, asked, NONE_SET);
 
-// Countries come from a separate Finnhub-backed endpoint, so they are asked only after the names answered (never in parallel with them).
+// Countries (and filing currencies, in the same answer) come from a separate Finnhub-backed endpoint, so they are asked only after the names answered (never in parallel with them).
 const askCountries = (symbols: string[]) => {
   for (const list of chunk(symbols, CHUNK)) {
     list.forEach((s) => countryAsked.add(s));
     apiFetch<ProfilesResponse>(`/api/profiles?symbols=${encodeURIComponent(list.join(','))}`).then(
       (res) => {
         Object.entries(readCountries(res, list)).forEach(([s, c]) => countriesKnown.set(s, c));
+        Object.entries(readCurrencies(res, list)).forEach(([s, c]) => currenciesKnown.set(s, c));
         publish();
       },
       () => {}, // no country is simply not shown
@@ -129,7 +141,7 @@ export const useNames = (symbols: string[]): Record<string, string> => {
   return useSyncExternalStore(subscribe, () => snapshot).names;
 };
 
-// Names and sectors together (the Earnings tab). A name seeded from the suggestions does not count as answered: the sector is still asked.
+// Names, sectors, countries and filing currencies together (the Earnings tab). A name seeded from the suggestions does not count as answered: the sector is still asked.
 export const useCompanyInfo = (symbols: string[]): CompanyInfo => {
   useAsking(symbols, NONE);
   const info = useSyncExternalStore(subscribe, () => snapshot);

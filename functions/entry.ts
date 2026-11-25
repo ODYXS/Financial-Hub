@@ -12,6 +12,7 @@ import * as names from './api/names';
 import * as profiles from './api/profiles';
 import * as quotes from './api/quotes';
 import * as recommendations from './api/recommendations';
+import * as riskAdvice from './api/risk-advice';
 import * as search from './api/search';
 import { errorJson } from './_lib/http';
 import type { Env } from './_lib/types';
@@ -33,6 +34,7 @@ export const ROUTES: Record<string, Route | undefined> = {
   '/api/profiles': read(profiles.onRequestGet),
   '/api/quotes': read(quotes.onRequestGet),
   '/api/recommendations': read(recommendations.onRequestGet),
+  '/api/risk-advice': { allow: 'POST', handler: riskAdvice.onRequestPost as unknown as Handler },
   '/api/search': read(search.onRequestGet),
 };
 

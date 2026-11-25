@@ -50,11 +50,11 @@ const EarningsTab = () => {
   const { status, data, retry } = useEarnings({ scope, symbols, from, to, enabled: ready });
   const mine = useMemo(() => new Set(us), [us]);
   const [visible, setVisible] = useState<string[]>([]); // tickers on screen: names, sectors and countries are asked only for these
-  const { names, sectors, countries, pending } = useCompanyInfo(visible);
+  const { names, sectors, countries, currencies, pending } = useCompanyInfo(visible);
 
   return (
     <EarningsView status={status} data={data} scope={scope} onScope={setPref} canFilterMine={canFilterMine} signedIn={signedIn} win={win} onWin={setWin} mine={mine} hasEu={hasEu} onRetry={retry}
-      names={names} sectors={sectors} countries={countries} pending={pending} onVisible={setVisible} />
+      names={names} sectors={sectors} countries={countries} currencies={currencies} pending={pending} onVisible={setVisible} />
   );
 };
 

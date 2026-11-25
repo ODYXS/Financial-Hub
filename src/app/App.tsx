@@ -8,6 +8,7 @@ import { RequireAuth } from '../features/auth/RequireAuth';
 import { CurrencyProvider } from '../features/dashboard/data/CurrencyContext';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { DevDashboardPage } from '../features/dashboard/DevDashboardPage';
+import { DevRiskAdvice } from '../features/dashboard/DevRiskAdvice';
 import { DiscoverPage } from '../features/discover/DiscoverPage';
 import { LegalPage } from '../features/legal/LegalPage';
 import { DevNewsletterPage } from '../features/newsletter/DevNewsletterPage';
@@ -42,7 +43,7 @@ const router = createBrowserRouter(
       <Route path="/newsletter" element={<NewsletterPage />} />
       <Route path="/legal" element={<LegalPage />} />
       {import.meta.env.DEV && <Route path="/design" element={<DesignPage />} />}
-      {import.meta.env.DEV && <Route path="/dev/dashboard" element={<DevDashboardPage />} />}
+      {import.meta.env.DEV && <Route path="/dev/dashboard" element={<DevRiskAdvice><DevDashboardPage /></DevRiskAdvice>} />}
       {import.meta.env.DEV && <Route path="/dev/newsletter" element={<DevNewsletterPage />} />}
       {import.meta.env.DEV && <Route path="/dev/login" element={<DevLoginPage />} />}
     </Route>,

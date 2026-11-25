@@ -3,6 +3,7 @@
 // list: options to look into that would reduce the risk found, with a few real items from the curated screen. It reads what the page already
 // has (the priced rows and the evolution series, so no second history request); only the curated screen is fetched here, once, when there are positions.
 // Loading shows bones and a neutral meter, no positions a plain line, a missing history says so on the factor and the rest is still scored.
+// At the bottom, the optional daily AI check (RiskAdvice.tsx): the only part that uses an AI, once a day per account, only when the user presses it.
 import { useId, useMemo, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -16,6 +17,8 @@ import { RANGE_NAME } from './evolutionMath';
 import type { PortfolioRow } from '../../lib/portfolio';
 import { ideasFor, kindsOf } from './ideas';
 import type { Idea } from './ideas';
+import { adviceBlockedReason, adviceInput } from './riskAdviceMath';
+import { RiskAdvice } from './RiskAdvice';
 import { portfolioRisk } from './riskMath';
 import type { Factor, RiskHistory, RiskLevel, RiskStatus } from './riskMath';
 import { useRecommendations } from './useRecommendations';
@@ -96,6 +99,12 @@ type IdeasProps = { ideas: Idea[]; screenStatus: 'loading' | 'ready' | 'error' }
 const Ideas = ({ ideas, screenStatus }: IdeasProps) => {
   const uid = useId();
   const [open, setOpen] = useState<string | null>(null); // one idea open at a time
+  const [shown, setShown] = useState(false); // the whole section folds: closed by default so the card stays short
+
+  const toggleSection = () => {
+    if (shown) setOpen(null);
+    setShown(!shown);
+  };
 
   const onKeyDown = (e: KeyboardEvent<HTMLUListElement>) => {
     if (e.key !== 'Escape' || open === null) return;
@@ -106,8 +115,16 @@ const Ideas = ({ ideas, screenStatus }: IdeasProps) => {
   };
 
   return (
-    <div className="risk-ideas">
-      <h3 id={`${uid}-h`} className="risk-ideas-h">Ways to reduce this risk (options to look into)</h3>
+    <div className={shown ? 'risk-ideas is-shown' : 'risk-ideas'}>
+      <h3 id={`${uid}-h`} className="risk-ideas-h">
+        <button type="button" id={`${uid}-t`} className="risk-ideas-toggle" aria-expanded={shown} aria-controls={`${uid}-sec`} onClick={toggleSection}>
+          <span className="risk-ideas-name">Ways to reduce this risk (options to look into)</span>
+          <span className="risk-ideas-count">{ideas.length} {ideas.length === 1 ? 'idea' : 'ideas'}</span>
+          <svg className="risk-ideas-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        </button>
+      </h3>
+      <div id={`${uid}-sec`} className="risk-ideas-sec" role="region" aria-labelledby={`${uid}-t`}>
+      <div className="risk-ideas-sec-inner">
       <ul className="risk-idea-list" aria-labelledby={`${uid}-h`} onKeyDown={onKeyDown}>
         {ideas.map((idea) => {
           const on = open === idea.factorId;
@@ -149,6 +166,8 @@ const Ideas = ({ ideas, screenStatus }: IdeasProps) => {
           );
         })}
       </ul>
+      </div>
+      </div>
     </div>
   );
 };
@@ -177,6 +196,7 @@ const RiskBody = ({ rows, evo, positionsStatus, quotesStatus }: RiskCardProps) =
   const risk = useMemo(() => portfolioRisk({ rows, displayCurrency: currency, history, kinds }), [rows, currency, history, kinds]);
   const held = useMemo(() => rows.map((r) => r.position.ticker), [rows]);
   const ideas = useMemo(() => ideasFor(risk.factors, items, held), [risk.factors, items, held]);
+  const advice = useMemo(() => (loading ? null : adviceInput(risk, rows, evo.shownRange)), [loading, risk, rows, evo.shownRange]);
   const { coverage } = risk;
   const stale = series?.staleSymbols ?? [];
 
@@ -209,6 +229,8 @@ const RiskBody = ({ rows, evo, positionsStatus, quotesStatus }: RiskCardProps) =
 
       {!loading && ideas.length > 0 && <Ideas ideas={ideas} screenStatus={screen.status} />}
       {!loading && risk.level !== 'unknown' && ideas.length === 0 && <p className="dash-empty-line">No factor is on watch, so there is nothing to look into right now.</p>}
+
+      <RiskAdvice input={advice} blocked={adviceBlockedReason(loading, rows.length, advice)} />
 
       <p className="risk-disc">
         Informational only. Not financial advice. This does not consider your goals, time horizon or other assets.{' '}

@@ -1,5 +1,5 @@
 // Proves the editable identity data is well formed (https LinkedIn, mailto email), the Legal page lists every upstream data source
-// (the Ask AI processors included), and its storage list matches the keys the app really uses.
+// (the Ask AI and daily AI check processors included), and its storage list matches the keys the app really uses.
 import { describe, expect, it } from 'vitest';
 import { contactEmail, PROFILE } from '../src/features/discover/profile';
 import { CONSENT_KEY, CURRENCY_KEY } from '../src/features/cookies/consentStore';
@@ -22,6 +22,14 @@ describe('legal sources', () => {
     const names = SOURCES.map((s) => s.name).join('|');
     for (const name of ['Finnhub', 'Stooq', 'Twelve Data', 'Yahoo Finance', 'Frankfurter', 'Grok News Advisor', 'Grok (xAI)', 'IMF', 'OECD', 'Federal Reserve', 'European Central Bank', 'Bank of England', 'Bank for International Settlements', 'Securities and Exchange Commission', 'BBC', 'CNBC', 'Google Gemini', 'Groq']) expect(names).toContain(name);
     for (const s of SOURCES) expect(s.use && s.status).toBeTruthy();
+    expect(new Set(SOURCES.map((s) => s.name)).size).toBe(SOURCES.length); // names are the list keys
+  });
+
+  it('says what the daily AI risk check sends, that it is stored, and what it never sends', () => {
+    const daily = SOURCES.find((s) => /daily AI risk check/.test(s.name));
+    expect(daily?.name).toMatch(/Gemini/);
+    expect(daily?.name).toMatch(/Groq/);
+    for (const part of ['press', 'note', 'percent', 'no amounts', 'account details', 'stored in your account']) expect(daily?.use).toContain(part);
   });
 
   it('formats the last-updated date without a time zone shift', () => {
