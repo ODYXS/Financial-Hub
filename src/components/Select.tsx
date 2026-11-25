@@ -6,7 +6,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import './Select.css';
 
-export type SelectOption<T extends string = string> = { value: T; label: string; disabled?: boolean };
+// group: options that follow each other with the same group sit under one heading (the list stays flat for options with no group)
+export type SelectOption<T extends string = string> = { value: T; label: string; disabled?: boolean; group?: string };
 
 type SelectProps<T extends string> = {
   label: string; // shown above the button and names both the button and the list
@@ -47,6 +48,13 @@ export const Select = <T extends string>({ label, options, value, onValueChange,
   const [active, setActive] = useState(-1);
 
   const selected = options.findIndex((o) => o.value === value);
+  // option indexes in runs of the same group; a group run is wrapped under its heading when rendered
+  const runs = options.reduce<number[][]>((acc, o, i) => {
+    const prev = acc[acc.length - 1];
+    if (prev && options[prev[0]].group === o.group) prev.push(i);
+    else acc.push([i]);
+    return acc;
+  }, []);
   const usable = (i: number) => i >= 0 && i < options.length && !options[i].disabled;
   const firstFrom = (from: number, step: 1 | -1) => {
     for (let i = from; i >= 0 && i < options.length; i += step) if (usable(i)) return i;
@@ -94,7 +102,7 @@ export const Select = <T extends string>({ label, options, value, onValueChange,
           ],
           { duration: ms('--dur-3'), easing, fill: 'both' },
         ),
-        ...[...l.children].map((li, i) =>
+        ...[...l.querySelectorAll('.sel-opt')].map((li, i) =>
           li.animate([{ opacity: 0, transform: `translateY(${up ? 8 : -8}px)` }, { opacity: 1, transform: 'none' }], {
             duration: ms('--dur-2'),
             delay: STAGGER_FROM + Math.min(i, STAGGER_CAP) * STAGGER,
@@ -191,13 +199,23 @@ export const Select = <T extends string>({ label, options, value, onValueChange,
           <div ref={pop} className={up ? 'sel-pop up' : 'sel-pop'} data-open={open} aria-hidden={!open || undefined}>
             <div ref={body} className="sel-body lg" aria-hidden="true" />
             <ul ref={list} id={listId} className="sel-list" role="listbox" aria-labelledby={labelId} onMouseDown={(e) => e.preventDefault()}>
-              {options.map((o, i) => (
-                <li key={o.value} id={optId(i)} className="sel-opt" role="option" aria-selected={i === selected} aria-disabled={o.disabled || undefined}
-                  data-active={i === active || undefined} onPointerMove={() => usable(i) && i !== active && setActive(i)} onClick={() => choose(i)}>
-                  <span>{o.label}</span>
-                  {i === selected && <svg className="sel-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>}
-                </li>
-              ))}
+              {runs.map((run) => {
+                const items = run.map((i) => (
+                  <li key={options[i].value} id={optId(i)} className="sel-opt" role="option" aria-selected={i === selected} aria-disabled={options[i].disabled || undefined}
+                    data-active={i === active || undefined} onPointerMove={() => usable(i) && i !== active && setActive(i)} onClick={() => choose(i)}>
+                    <span>{options[i].label}</span>
+                    {i === selected && <svg className="sel-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>}
+                  </li>
+                ));
+                const group = options[run[0]].group;
+                if (!group) return items;
+                return (
+                  <li key={`g${run[0]}`} role="presentation" className="sel-grp">
+                    <span id={`${uid}-g${run[0]}`} className="sel-grp-h">{group}</span>
+                    <ul role="group" aria-labelledby={`${uid}-g${run[0]}`}>{items}</ul>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         )}

@@ -37,4 +37,10 @@
 .sel-opt[aria-selected="true"] .sel-tick{color:var(--accent)}
 .sel-opt[aria-disabled="true"]{cursor:not-allowed}
 
+/* a group: a small muted heading over its options (the list stays flat when no option has a group) */
+.sel-grp{list-style:none}
+.sel-grp+.sel-opt,.sel-opt+.sel-grp,.sel-grp+.sel-grp{margin-top:var(--sp-2)}
+.sel-grp-h{display:block;padding:var(--sp-2) var(--sp-3) var(--sp-1);color:var(--muted);font-size:.78rem;font-weight:var(--w-medium);letter-spacing:.06em;text-transform:uppercase}
+.sel-grp>ul{margin:0;padding:0;list-style:none}
+
 @media (prefers-reduced-motion:reduce){.sel-btn,.sel-chev,.sel-opt{transition:none}}

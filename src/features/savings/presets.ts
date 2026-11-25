@@ -14,9 +14,29 @@ export type PresetId = (typeof PRESETS)[number]['id'];
 
 export const CUSTOM_LABEL_MAX = 40;
 
-export type Draft = { preset: PresetId; customLabel: string; initial: string; monthly: string; years: string; annualReturnPct: string; frequency: Frequency };
+export type Account = 'standard' | 'pea';
 
-export const DEFAULT_DRAFT: Draft = { preset: 'sp500', customLabel: '', initial: '1000', monthly: '200', years: '20', annualReturnPct: '7', frequency: 'monthly' };
+export const CUSTOM_ASSET = 'custom'; // the PEA asset choice "Custom share price"; any other value is a fund symbol from peaFunds.ts
+
+// account, asset, customPrice and fractions only matter in PEA mode (preset and customLabel only in Standard mode)
+export type Draft = {
+  account: Account;
+  preset: PresetId;
+  customLabel: string;
+  asset: string;
+  customPrice: string;
+  fractions: boolean;
+  initial: string;
+  monthly: string;
+  years: string;
+  annualReturnPct: string;
+  frequency: Frequency;
+};
+
+export const DEFAULT_DRAFT: Draft = {
+  account: 'standard', preset: 'sp500', customLabel: '', asset: 'PSP5.PA', customPrice: '100', fractions: false,
+  initial: '1000', monthly: '200', years: '20', annualReturnPct: '7', frequency: 'monthly',
+};
 
 // custom text is shown as plain text only; an empty custom name falls back to "Custom"
 export const indexName = (d: Pick<Draft, 'preset' | 'customLabel'>): string =>

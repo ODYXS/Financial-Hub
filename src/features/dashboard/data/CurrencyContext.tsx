@@ -16,7 +16,7 @@ export type CurrencyValue = {
   format: (amount: number, currency?: string) => string; // currency defaults to the display currency
 };
 
-const CurrencyContext = createContext<CurrencyValue | null>(null);
+export const CurrencyContext = createContext<CurrencyValue | null>(null);
 
 // must sit inside AuthProvider
 export const CurrencyProvider = ({ children }: { children: ReactNode }) => {

@@ -16,9 +16,14 @@ export type Projection = { years: YearRow[]; finalValue: number; totalContribute
 
 const PERIODS: Record<Frequency, number> = { monthly: 12, quarterly: 4, annually: 1 };
 
-export const project = ({ initial, monthly, years, annualReturnPct, frequency }: ProjectParams): Projection => {
+// 1 + i, the monthly growth factor; shared with the PEA simulation (lib/pea.ts) so both use the same rate maths
+export const monthlyGrowthFactor = (annualReturnPct: number, frequency: Frequency): number => {
   const n = PERIODS[frequency];
-  const growthFactor = (1 + annualReturnPct / 100 / n) ** (n / 12); // 1 + i
+  return (1 + annualReturnPct / 100 / n) ** (n / 12);
+};
+
+export const project = ({ initial, monthly, years, annualReturnPct, frequency }: ProjectParams): Projection => {
+  const growthFactor = monthlyGrowthFactor(annualReturnPct, frequency);
   const rows: YearRow[] = [{ year: 0, contributed: initial, balance: initial, growth: 0 }];
   let balance = initial;
   for (let year = 1; year <= years; year++) {
